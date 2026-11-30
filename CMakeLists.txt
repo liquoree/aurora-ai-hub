@@ -17,15 +17,34 @@ file(GLOB TsFiles "translations/*.ts")
 qt5_add_translation(QmFiles ${TsFiles})
 
 set(SOURCES
+    src/main.cpp
     qml/${short_name}.qml
     qml/cover/DefaultCoverPage.qml
-    qml/modules/settings/pages/AboutPage.qml
 
-    qml/modules/models/pages/ModelsPage.qml
-    qml/modules/catalog/pages/CatalogPage.qml
-    qml/modules/chat/pages/ChatPage.qml
-    qml/modules/settings/pages/SettingsPage.qml
-    src/main.cpp
+    qml/features/catalog/CatalogBrowser.qml
+    qml/features/chat/ChatComposer.qml
+    qml/features/chat/ChatPage.qml
+    qml/features/chat/ChatView.qml
+    qml/features/models/InstalledModels.qml
+    qml/features/models/ModelPage.qml
+    qml/features/models/ModelsPage.qml
+    qml/features/settings/SettingsPage.qml
+
+    qml/mocks/MockHub.qml
+    qml/mocks/MockState.js
+    qml/shared/components/ActionButton.qml
+    qml/shared/components/AppPage.qml
+    qml/shared/components/MetricTile.qml
+    qml/shared/components/ModelRow.qml
+    qml/shared/components/Notice.qml
+    qml/shared/components/ScreenHeader.qml
+    qml/shared/components/SearchBox.qml
+    qml/shared/components/SegmentControl.qml
+    qml/shared/components/SendButton.qml
+    qml/shared/components/StatusPill.qml
+    qml/shared/components/Surface.qml
+    qml/shared/style/AppStyle.qml
+    qml/shared/style/qmldir
 )
 
 set(CMAKE_SKIP_RPATH FALSE)
@@ -73,16 +92,15 @@ install(FILES ${PROJECT_NAME}.desktop
     DESTINATION share/applications
 )
 
-# Get the other files reachable from the project tree in Qt Creator
-file(GLOB_RECURSE IconFiles "icons" "*.png")
-set(RESOURCE_FILES ${IconFiles})
+# дополнительные ресурсы для дерева проекта в aurora ide
+file(GLOB_RECURSE IconFiles "${CMAKE_CURRENT_SOURCE_DIR}/icons/*.png")
 
 add_custom_target(distfiles
     SOURCES
         ${PROJECT_NAME}.desktop
         rpm/${PROJECT_NAME}.spec
-        rpm/${PROJECT_NAME}.changes.in
-        rpm/${PROJECT_NAME}.changes.run.in
+        rpm/ru.auroraaihub.aurora-ai-hub.changes.in
+        rpm/ru.auroraaihub.aurora-ai-hub.changes.run.in
         ${TsFiles}
         ${IconFiles})
 

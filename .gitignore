@@ -1,24 +1,48 @@
-build/
-build-*/
-cmake-build-/
-cmake-build-*/
+# aurora ide and qt creator local settings
 *.user
 *.user.*
-CMakeFiles/
+
+# local build directories
+/build/
+/build-*/
+/cmake-build-*/
+/.apptool/
+/.aurora-sdk/
+
+# generated cmake files
 CMakeCache.txt
+CMakeFiles/
 cmake_install.cmake
+compile_commands.json
+build.ninja
+.ninja_deps
+.ninja_log
 
-*.user
-*.user.*
-*.autosave
+# compiled files and packages
+*.o
+*.obj
+*.a
+*.so
+*.so.*
+*.rpm
+*.qm
 
+# temporary editor files
+*.swp
+*~
 .vscode/
 .idea/
+Thumbs.db
+.DS_Store
 
+# local models and credentials
 *.gguf
 *.ggml
-
-/architecture-backup/
-/migration-backup-*/
-
 .env
+.env.*
+!.env.example
+!.env.template
+
+# qml compilation cache
+*.qmlc
+*.jsc

@@ -1,0 +1,85 @@
+import QtQuick 2.0
+import Sailfish.Silica 1.0
+import "../style" as Style
+
+BackgroundItem {
+    id: row
+    property var itemData
+    property bool catalogEntry: false
+    signal selected(string modelId)
+
+    x: Theme.horizontalPageMargin
+    width: parent.width - 2 * Theme.horizontalPageMargin
+    height: details.height + 2 * Theme.paddingMedium
+    Accessible.name: itemData.name
+    onClicked: selected(itemData.id)
+
+    Surface {
+        anchors.fill: parent
+        color: row.down ? Style.AppStyle.raised : Style.AppStyle.surface
+        border.color: row.down ? Style.AppStyle.accent : Style.AppStyle.border
+    }
+    Column {
+        id: details
+        x: Theme.paddingMedium
+        y: Theme.paddingMedium
+        width: parent.width - 2 * Theme.paddingMedium
+        spacing: Theme.paddingSmall
+
+        Row {
+            width: parent.width
+            spacing: Theme.paddingMedium
+            Rectangle {
+                width: Theme.itemSizeExtraSmall
+                height: width
+                radius: Theme.paddingMedium
+                color: Style.AppStyle.modelTint(row.itemData.id)
+                Label {
+                    anchors.centerIn: parent
+                    text: "AI"
+                    font.bold: true
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Style.AppStyle.tintText
+                }
+            }
+            Column {
+                width: parent.width - Theme.itemSizeExtraSmall - Theme.paddingMedium
+                spacing: Theme.paddingSmall
+                Label {
+                    width: parent.width
+                    text: row.itemData.name + (row.itemData.pinned ? "  ★" : "")
+                    textFormat: Text.PlainText
+                    font.bold: true
+                    font.pixelSize: Theme.fontSizeSmall
+                    wrapMode: Text.WordWrap
+                    color: Style.AppStyle.text
+                }
+                Label {
+                    width: parent.width
+                    text: row.itemData.parameters + qsTr(" параметров · ") + row.itemData.size
+                    font.pixelSize: Theme.fontSizeExtraSmall
+                    wrapMode: Text.WordWrap
+                    color: Style.AppStyle.secondary
+                }
+            }
+        }
+        Label {
+            width: parent.width
+            text: row.itemData.purpose
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            font.pixelSize: Theme.fontSizeSmall
+            color: Style.AppStyle.secondary
+        }
+        StatusPill {
+            tone: row.itemData.runtime === "running" ? "positive"
+                  : row.itemData.runtime === "error" ? "negative" : "neutral"
+            text: row.itemData.downloading ? qsTr("Загрузка · %1%").arg(row.itemData.download)
+                  : !row.itemData.installed ? qsTr("В каталоге")
+                  : row.itemData.runtime === "running" ? qsTr("Доступна приложениям")
+                  : row.itemData.runtime === "starting" ? qsTr("Запускается…")
+                  : row.itemData.runtime === "error" ? qsTr("Ошибка запуска")
+                  : row.catalogEntry ? qsTr("Установлена") : qsTr("Готова к запуску")
+        }
+    }
+}
