@@ -1,32 +1,46 @@
-# Aurora AI Hub: GitHub-hosted CI feasibility check
+# Проверки GitHub Actions
 
-This is a **diagnostic workflow**, not a build or an RPM validation.
+## Что уже находится в репозитории
 
-## Why not enable a required Aurora build check yet?
+| Workflow | Запуск | Назначение |
+| --- | --- | --- |
+| `.github/workflows/pr-docs.yml` | Pull Request в `main` | Изменение функциональности сопровождается STATUS или объяснённым исключением |
+| `.github/workflows/aurora-ci.yml` | Pull Request в `main`, ручной запуск | Попытка сборки x86_64 RPM через Aurora Build Tools в Docker |
+| `.github/workflows/aurora-hosted-probe.yml` | Ручной запуск | Диагностика диска, Docker, сети и виртуализации раннера |
 
-Aurora SDK 5.2.1 for Linux documents at least 45 GB of free disk space. Standard
-GitHub-hosted Ubuntu runners provide 14 GB SSD. The Aurora 5.2 build engine
-uses Docker; running the emulator inside GitHub's virtual machine is not a
-reliable supported guarantee.
+Эти файлы уже созданы: копировать или создавать workflows повторно не нужно.
+Успешность последнего запуска проверять в GitHub Actions, не выводить её из наличия YAML.
+В этой локальной работе Actions не запускались. Probe не собирает приложение и не проверяет RPM.
 
-## How to run
+## Документация PR
 
-1. Copy `.github/workflows/aurora-hosted-probe.yml` into the repository.
-2. Commit it to a branch and merge it into `main`.
-3. Open **GitHub > Actions > Aurora hosted runner probe > Run workflow**.
-4. Inspect disk, Docker and KVM output.
-5. Do not make this probe a required merge check: it does not build the app.
+`pr-docs.yml` проверяет изменения `src/`, `core/`, `qml/`, `integrations/`, `examples/`
+и `CMakeLists.txt`. Для них требуется изменение `docs/STATUS.md` или фраза в описании PR:
 
-## Next step to achieve a real build gate
+```text
+Документация статуса: не требуется
+```
 
-Provision a runner with enough disk and a working Aurora SDK 5.2.1.200
-installation, including its exact x86_64 build target. Verify that `sfdk build`
-produces the expected RPM and `sfdk check` succeeds. Only then configure
-branch protection to require that real build job.
+Исключение должно сопровождаться объяснением. Для текущей работы STATUS обновлён.
+Этот workflow не проверяет реальность описанного поведения и не запускает UI-тесты.
 
-An x86_64 build does not validate ARM hardware or runtime QML behavior.
+## Сборка RPM
 
-Official docs:
-- https://developer.auroraos.ru/doc/sdk/app_development/setup/setup_linux
-- https://developer.auroraos.ru/doc/sdk/app_development/build/build_engine/sfdk
-- https://docs.github.com/en/actions/reference/runners/github-hosted-runners
+`aurora-ci.yml` использует образ `hub.omp.ru/public/sdk-build-tools:5.2.1` и `apptool build --x64`.
+Для внешних fork-PR job намеренно пропускается. Успех зависит от доступа к реестру,
+наличия нужного образа, ресурсов раннера и доступных инструментов; наличие workflow не означает
+работающий обязательный барьер объединения. Перед включением такого требования подтвердить
+реальную сборку на выбранном раннере и зафиксировать проверенную версию окружения.
+
+Не путать Aurora Build Tools в CI с локальным Aurora SDK MB2. Успешная сборка x86_64
+не подтверждает работу на ARM, нативные экраны или генерацию модели.
+
+## Перед публикацией изменений
+
+1. Выполнить локальные команды из [tests/README](../tests/README.md).
+2. Проверить рабочее дерево, индекс, новые файлы и `git diff --check`.
+3. После собственного commit/push открыть PR и проверить результаты Actions.
+4. Для окончательной версии пройти сборку и ручные сценарии в Aurora OS из [UI_MOCKS](UI_MOCKS.md).
+
+Порядок чтения проекта — [AGENTS](../AGENTS.md); актуальные подтверждения — [STATUS](STATUS.md).
+Изменять permissions, зависимости или правила защиты ветки без необходимости не требуется.
