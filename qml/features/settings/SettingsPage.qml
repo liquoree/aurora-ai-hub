@@ -47,13 +47,14 @@ Shared.AppPage {
             }
             Shared.Notice {
                 text: page.hub.isMock ? qsTr("Демонстрационный режим: модели, загрузки и ответы тестовые. История сбрасывается после закрытия.")
-                                     : qsTr("Импортированные модели сохраняются после закрытия. Движок и скачивание ещё не подключены. Тема хранится до закрытия.")
+                                     : qsTr("Модели и история чатов сохраняются после закрытия. Скачивание ещё не подключено. Тема хранится до закрытия.")
             }
             Shared.ActionButton {
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * x
                 text: page.hub.isMock ? qsTr("Вернуться к локальным моделям") : qsTr("Открыть демо-интерфейс")
-                enabled: !page.hub.manager.importing
+                enabled: !page.hub.manager.importing && page.hub.generatingChatId.length === 0
+                         && page.hub.activeModelId.length === 0
                 onClicked: {
                     page.hub.demoMode = !page.hub.demoMode;
                     pageStack.pop();

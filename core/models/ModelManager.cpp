@@ -12,6 +12,7 @@
 #include <QStandardPaths>
 #include <QStorageInfo>
 #include <QtEndian>
+#include <QUuid>
 
 namespace {
 bool validId(const QString &id)
@@ -90,7 +91,7 @@ void ModelManager::initialize()
     }
     if (!m_storageError.isEmpty()) { m_records.clear(); m_error = m_storageError; return; }
 
-    // удаляем только принадлежащие менеджеру остатки незавершённых транзакций.
+    // без индекса нельзя отличить завершённую модель от остатка транзакции: gguf сохраняем.
     const QDir directory(m_root);
     QSet<QString> committed;
     for (const QVariant &record : m_records)
@@ -98,10 +99,13 @@ void ModelManager::initialize()
     const QStringList files = directory.entryList(QDir::Files);
     for (const QString &file : files) {
         const bool temporary = file.startsWith(QStringLiteral("import-")) && file.endsWith(QStringLiteral(".part"));
-        const QString id = file.left(64);
-        const bool orphan = file == id + QStringLiteral(".gguf") && validId(id) && !committed.contains(id);
-        if ((temporary || orphan) && !QFile::remove(directory.filePath(file)))
+        if (temporary && !QFile::remove(directory.filePath(file)))
             m_error = tr("Не удалось удалить остаток незавершённого импорта.");
+        const QString id = file.left(64);
+        if (file == id + QStringLiteral(".gguf") && validId(id) && !committed.contains(id)) {
+            m_hasUnindexed = true;
+            m_error = tr("Есть файлы без записи в списке. Они сохранены. Повторно импортируйте исходные модели.");
+        }
     }
 }
 
@@ -119,12 +123,14 @@ QVariantList ModelManager::models() const
         row.insert(QStringLiteral("installed"), true);
         row.insert(QStringLiteral("available"), available);
         row.insert(QStringLiteral("runtime"), QStringLiteral("unavailable"));
-        row.insert(QStringLiteral("purpose"), tr("Локальная GGUF-модель. Движок ещё не подключён."));
+        row.insert(QStringLiteral("purpose"), tr("Локальная GGUF-модель"));
         row.insert(QStringLiteral("parameters"), row.value(QStringLiteral("tensorCount")));
         row.insert(QStringLiteral("memory"), tr("Не определено"));
-        row.insert(QStringLiteral("size"), tr("%1 МБ").arg(row.value(QStringLiteral("sizeBytes")).toString().toLongLong() / 1048576.0, 0, 'f', 2));
+        const double megabytes = row.value(QStringLiteral("sizeBytes")).toString().toLongLong() / 1048576.0;
+        row.insert(QStringLiteral("size"), tr("%1 МБ").arg(megabytes, 0, 'f', 2));
         row.insert(QStringLiteral("downloading"), false);
-        row.insert(QStringLiteral("error"), available ? QString() : tr("Файл модели отсутствует или изменён. Импортируйте его повторно."));
+        row.insert(QStringLiteral("error"), available ? QString()
+                   : tr("Файл модели отсутствует или изменён. Импортируйте его повторно."));
         result.append(row);
     }
     return result;
@@ -181,7 +187,8 @@ bool ModelManager::importFile(const QUrl &url)
         return fail(tr("Не удалось создать временный файл модели."));
     }
     m_pending.clear();
-    m_pending.insert(QStringLiteral("name"), (info.completeBaseName().isEmpty() ? info.fileName() : info.completeBaseName()).left(200));
+    const QString name = info.completeBaseName().isEmpty() ? info.fileName() : info.completeBaseName();
+    m_pending.insert(QStringLiteral("name"), name.left(200));
     m_pending.insert(QStringLiteral("sourceName"), info.fileName().left(240));
     m_pending.insert(QStringLiteral("sizeBytes"), QString::number(m_total));
     m_pending.insert(QStringLiteral("ggufVersion"), version);
@@ -200,13 +207,56 @@ bool ModelManager::importFile(const QUrl &url)
     return true;
 }
 
+bool ModelManager::verifyModel(const QString &id)
+{
+    if (m_importing || !m_storageError.isEmpty() || !validId(id)) return false;
+    bool found = false;
+    for (const QVariant &record : m_records)
+        if (record.toMap().value(QStringLiteral("id")).toString() == id) found = true;
+    if (!found || QFileInfo(modelPath(id)).isSymLink()) return false;
+    m_source.setFileName(modelPath(id));
+    if (!m_source.open(QIODevice::ReadOnly)) return fail(tr("Файл модели недоступен."));
+    m_verificationId = id;
+    m_total = m_source.size();
+    m_copied = 0;
+    m_hash.reset();
+    m_importName = tr("Проверка модели перед запуском");
+    m_importing = true;
+    m_error.clear();
+    emit importChanged();
+    emit messageChanged();
+    if (m_importing) m_timer.start();
+    return true;
+}
+
 void ModelManager::copyChunk()
 {
+    if (m_recovering) { recoverChunk(); return; }
+    if (m_verifyingDuplicate) {
+        const QByteArray bytes = m_existing.read(256 * 1024);
+        if (!bytes.isEmpty()) { m_existingHash.addData(bytes); return; }
+        const bool duplicate = m_existing.error() == QFileDevice::NoError
+                && m_existingHash.result() == m_hash.result();
+        m_existing.close();
+        m_verifyingDuplicate = false;
+        if (duplicate) {
+            finish(false, tr("Эта модель уже импортирована (совпадает SHA-256)."));
+        } else {
+            commitImport();
+        }
+        return;
+    }
     const QByteArray chunk = m_source.read(256 * 1024);
     if (m_source.error() != QFileDevice::NoError || (chunk.isEmpty() && m_copied != m_total)) {
         finish(false, tr("Ошибка чтения: файл мог измениться во время импорта.")); return;
     }
     if (!chunk.isEmpty()) {
+        if (!m_verificationId.isEmpty()) {
+            m_hash.addData(chunk);
+            m_copied += chunk.size();
+            emit importChanged();
+            return;
+        }
         if (m_copied == 0 && chunk.left(24) != m_header) {
             finish(false, tr("Заголовок файла изменился во время импорта.")); return;
         }
@@ -218,6 +268,12 @@ void ModelManager::copyChunk()
         emit importChanged();
         return;
     }
+    if (!m_verificationId.isEmpty()) {
+        const bool valid = m_source.size() == m_total
+                && QString::fromLatin1(m_hash.result().toHex()) == m_verificationId;
+        finish(valid, valid ? QString() : tr("Модель повреждена. Повторно импортируйте исходный GGUF."));
+        return;
+    }
     if (m_source.size() != m_total || !m_temp->flush()) {
         finish(false, tr("Размер файла изменился или запись на диск не завершена.")); return;
     }
@@ -225,11 +281,24 @@ void ModelManager::copyChunk()
     const QString target = modelPath(id);
     for (const QVariant &record : m_records) {
         if (record.toMap().value(QStringLiteral("id")).toString() == id && QFileInfo(target).isFile()
-                && QFileInfo(target).size() == m_total) {
-            finish(false, tr("Эта модель уже импортирована (совпадает SHA-256)."), id); return;
+                && !QFileInfo(target).isSymLink() && QFileInfo(target).size() == m_total) {
+            m_existing.setFileName(target);
+            if (m_existing.open(QIODevice::ReadOnly)) {
+                m_existingHash.reset();
+                m_verifyingDuplicate = true;
+                return;
+            }
         }
     }
-    // сначала готовый файл, затем атомарный индекс; сбой между ними убирается при следующем запуске.
+    commitImport();
+}
+
+void ModelManager::commitImport()
+{
+    const QString id = QString::fromLatin1(m_hash.result().toHex());
+    const QString target = modelPath(id);
+    m_source.close();
+    // сначала готовый файл, затем атомарный индекс; неучтённый gguf сохраняется для восстановления.
     if (QFileInfo::exists(target) && !QFile::remove(target)) {
         finish(false, tr("Не удалось заменить повреждённый файл модели.")); return;
     }
@@ -248,11 +317,18 @@ void ModelManager::copyChunk()
     m_temp->setAutoRemove(false);
     m_records = records;
     emit modelsChanged();
-    finish(true, tr("Модель импортирована. Для запуска требуется подключение движка."), id);
+    finish(true, tr("Модель импортирована. Откройте её карточку для запуска и создания чатов."), id);
 }
 
 void ModelManager::finish(bool success, const QString &message, const QString &id)
 {
+    if (m_recovering && !success) m_storageError = m_recoveryError;
+    m_recovering = false;
+    m_recoveryQueue.clear();
+    const QString verificationId = m_verificationId;
+    m_verificationId.clear();
+    m_verifyingDuplicate = false;
+    m_existing.close();
     m_timer.stop();
     m_source.close();
     m_temp.reset();
@@ -262,7 +338,8 @@ void ModelManager::finish(bool success, const QString &message, const QString &i
     m_status = success ? message : QString();
     emit importChanged();
     emit messageChanged();
-    emit importFinished(success, id);
+    if (verificationId.isEmpty()) emit importFinished(success, id);
+    else emit verificationFinished(verificationId, success);
 }
 
 void ModelManager::cancelImport()
@@ -309,11 +386,99 @@ bool ModelManager::removeModel(const QString &id)
         else records.append(record);
     }
     if (!found) return false;
-    // удаление из индекса предшествует файлу; оставшийся файл будет убран при запуске.
+    // удаление из индекса предшествует файлу; при ошибке остаток сохраняется и сообщается пользователю.
     if (!save(records)) return fail(tr("Не удалось сохранить удаление модели."));
     m_records = records;
     emit modelsChanged();
     if (QFileInfo::exists(modelPath(id)) && !QFile::remove(modelPath(id)))
         return fail(tr("Модель удалена из списка, но файл пока не удалось удалить."));
     return true;
+}
+
+bool ModelManager::recoveryNeeded() const
+{
+    return m_lock && m_lock->isLocked() && (!m_storageError.isEmpty() || m_hasUnindexed);
+}
+
+bool ModelManager::recoverIndex()
+{
+    if (m_importing || !recoveryNeeded()) return false;
+    const QString index = QDir(m_root).filePath(QStringLiteral("index.json"));
+    if (QFileInfo::exists(index) && !QFile::copy(index, index + QStringLiteral(".backup-")
+                                               + QUuid::createUuid().toString().remove('{').remove('}')))
+        return fail(tr("Не удалось сохранить резервную копию индекса. Файлы не изменены."));
+    m_recoveryQueue.clear();
+    for (const QString &file : QDir(m_root).entryList(QDir::Files)) {
+        const QString id = file.left(64);
+        if (file == id + QStringLiteral(".gguf") && validId(id)
+                && !QFileInfo(QDir(m_root).filePath(file)).isSymLink()) m_recoveryQueue.append(file);
+    }
+    m_recovered.clear();
+    m_recoveryError = m_storageError;
+    m_recoverySkipped = 0;
+    m_recovering = true;
+    m_importing = true;
+    m_error.clear();
+    m_importName = tr("Восстановление списка моделей");
+    emit messageChanged();
+    emit importChanged();
+    QTimer::singleShot(0, this, [this]() { if (m_recovering) recoverNext(); });
+    return true;
+}
+
+void ModelManager::recoverNext()
+{
+    m_source.close();
+    while (!m_recoveryQueue.isEmpty()) {
+        m_source.setFileName(QDir(m_root).filePath(m_recoveryQueue.takeFirst()));
+        if (!m_source.open(QIODevice::ReadOnly)) { ++m_recoverySkipped; continue; }
+        const QByteArray header = m_source.read(24);
+        const uchar *bytes = reinterpret_cast<const uchar *>(header.constData());
+        const quint32 version = header.size() == 24 ? qFromLittleEndian<quint32>(bytes + 4) : 0;
+        const quint64 tensors = header.size() == 24 ? qFromLittleEndian<quint64>(bytes + 8) : 0;
+        const quint64 metadata = header.size() == 24 ? qFromLittleEndian<quint64>(bytes + 16) : 0;
+        if (header.left(4) != "GGUF" || (version != 2 && version != 3) || tensors == 0
+                || tensors > 1000000 || metadata > 1000000 || m_source.size() <= 24
+                || tensors * 32 + metadata * 13 > quint64(m_source.size() - 24)
+                || !m_source.seek(0)) { ++m_recoverySkipped; m_source.close(); continue; }
+        const QString id = QFileInfo(m_source.fileName()).completeBaseName();
+        m_pending = {{QStringLiteral("id"), id}, {QStringLiteral("name"), tr("Модель %1").arg(id.left(12))},
+                     {QStringLiteral("sourceName"), QFileInfo(m_source.fileName()).fileName()},
+                     {QStringLiteral("sizeBytes"), QString::number(m_source.size())},
+                     {QStringLiteral("ggufVersion"), version},
+                     {QStringLiteral("tensorCount"), QString::number(tensors)},
+                     {QStringLiteral("metadataCount"), QString::number(qFromLittleEndian<quint64>(bytes + 16))},
+                     {QStringLiteral("importedAt"), QFileInfo(m_source).lastModified().toUTC().toString(Qt::ISODate)},
+                     {QStringLiteral("pinned"), false}};
+        for (const QVariant &record : m_records)
+            if (record.toMap().value(QStringLiteral("id")).toString() == id) m_pending = record.toMap();
+        m_total = m_source.size();
+        m_copied = 0;
+        m_hash.reset();
+        m_timer.start();
+        return;
+    }
+    m_timer.stop();
+    if (!save(m_recovered)) { finish(false, tr("Не удалось записать восстановленный индекс.")); return; }
+    m_records = m_recovered;
+    m_storageError.clear();
+    m_hasUnindexed = m_recoverySkipped > 0;
+    emit modelsChanged();
+    finish(true, tr("Список восстановлен. Непроверенные файлы сохранены: %1.").arg(m_recoverySkipped));
+}
+
+void ModelManager::recoverChunk()
+{
+    const QByteArray chunk = m_source.read(256 * 1024);
+    if (!chunk.isEmpty()) {
+        m_hash.addData(chunk);
+        m_copied += chunk.size();
+        emit importChanged();
+        return;
+    }
+    if (m_source.error() == QFileDevice::NoError && m_copied == m_total
+            && QString::fromLatin1(m_hash.result().toHex()) == m_pending.value(QStringLiteral("id")).toString())
+        m_recovered.append(m_pending);
+    else ++m_recoverySkipped;
+    recoverNext();
 }

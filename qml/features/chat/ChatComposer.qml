@@ -49,7 +49,7 @@ Column {
             id: input
             x: Theme.paddingSmall
             y: Theme.paddingSmall
-            width: parent.width - sendButton.width - 3 * Theme.paddingSmall
+            width: parent.width - 2 * Theme.paddingSmall
             height: Math.min(implicitHeight, Math.max(Theme.itemSizeExtraSmall, composer.availableHeight * 0.22))
             enabled: composer.validChat
             placeholderText: qsTr("Сообщение")
@@ -64,25 +64,20 @@ Column {
             onTextChanged: {
                 if (composer.validChat && text !== composer.chat.draft) composer.hub.saveDraft(composer.chatId, text);
             }
-        }
-        Shared.SendButton {
-            id: sendButton
-            anchors {
-                right: parent.right
-                bottom: parent.bottom
-                margins: Theme.paddingSmall
-            }
-            generating: composer.generating
-            enabled: composer.validChat && (composer.generating
-                     || (!composer.otherGenerating && input.text.trim().length > 0))
-            accessibleText: composer.generating ? qsTr("Остановить ответ")
-                            : composer.currentModel && composer.currentModel.runtime === "running"
-                            ? qsTr("Отправить сообщение") : qsTr("Запустить модель и отправить сообщение")
-            onClicked: {
-                if (composer.generating) composer.hub.cancelGeneration(composer.chatId);
-                else if (composer.hub.sendMessage(composer.chatId, input.text)) {
-                    input.text = "";
-                    composer.messageSent();
+            rightItem: Shared.SendButton {
+                id: sendButton
+                generating: composer.generating
+                enabled: composer.validChat && (composer.generating
+                         || (!composer.otherGenerating && input.text.trim().length > 0))
+                accessibleText: composer.generating ? qsTr("Остановить ответ")
+                                : composer.currentModel && composer.currentModel.runtime === "running"
+                                ? qsTr("Отправить сообщение") : qsTr("Запустить модель и отправить сообщение")
+                onClicked: {
+                    if (composer.generating) composer.hub.cancelGeneration(composer.chatId);
+                    else if (composer.hub.sendMessage(composer.chatId, input.text)) {
+                        input.text = "";
+                        composer.messageSent();
+                    }
                 }
             }
         }

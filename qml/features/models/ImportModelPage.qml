@@ -32,7 +32,16 @@ Shared.AppPage {
             }
             Shared.Notice {
                 text: qsTr("Файл будет скопирован в хранилище приложения. Исходный файл сохранится. "
-                           + "Для генерации ответов ещё требуется подключение движка.")
+                           + "После импорта модель можно запустить из её карточки.")
+            }
+            Shared.ActionButton {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                visible: page.manager.recoveryNeeded
+                enabled: !page.manager.importing
+                text: qsTr("Восстановить список из сохранённых файлов")
+                secondary: true
+                onClicked: page.manager.recoverIndex()
             }
             Shared.ActionButton {
                 x: Theme.horizontalPageMargin

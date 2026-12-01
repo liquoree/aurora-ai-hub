@@ -19,7 +19,8 @@ Shared.AppPage {
         if (!model) return;
         if (model.downloading) hub.cancelInstall(modelId);
         else if (!model.installed) hub.installModel(modelId);
-        else if (model.runtime === "running" || model.runtime === "starting") hub.stopModel(modelId);
+        else if (model.runtime === "running" || model.runtime === "starting"
+                 || model.runtime === "checking") hub.stopModel(modelId);
         else hub.startModel(modelId);
     }
 
@@ -37,7 +38,7 @@ Shared.AppPage {
             }
             MenuItem {
                 visible: page.currentModel && page.currentModel.installed
-                text: page.hub.isMock ? qsTr("Удалить модель и её чаты") : qsTr("Удалить файл модели")
+                text: qsTr("Удалить модель и её чаты")
                 onClicked: removeRemorse.execute(page.hub.isMock ? qsTr("Удаление демо-модели и её чатов") : qsTr("Удаление импортированной модели"), function() {
                     if (page.hub.removeModel(page.modelId)) pageStack.pop();
                 })
@@ -111,18 +112,23 @@ Shared.AppPage {
                     Shared.StatusPill {
                         tone: page.currentModel && page.currentModel.runtime === "running" ? "positive"
                               : page.currentModel && page.currentModel.runtime === "error" ? "negative" : "neutral"
-                        text: !page.currentModel ? "" : page.currentModel.imported ? qsTr("Движок не подключён")
+                        text: !page.currentModel ? ""
                               : !page.currentModel.installed ? qsTr("Можно добавить")
-                              : page.currentModel.runtime === "running" ? qsTr("Доступна приложениям")
+                              : page.currentModel.runtime === "running" ? qsTr("Модель запущена")
+                              : page.currentModel.runtime === "checking" ? qsTr("Проверяется файл…")
+                              : page.currentModel.runtime === "stopping" ? qsTr("Останавливается…")
                               : page.currentModel.runtime === "starting" ? qsTr("Запускается…")
                               : page.currentModel.runtime === "error" ? qsTr("Не удалось запустить")
                               : qsTr("Готова к запуску")
                     }
                     Shared.ActionButton {
-                        visible: page.hub.isMock
+                        enabled: page.currentModel && page.currentModel.runtime !== "stopping"
+                                 && (page.hub.isMock || page.currentModel.available)
                         text: !page.currentModel ? "" : page.currentModel.downloading ? qsTr("Отменить загрузку")
                               : !page.currentModel.installed ? qsTr("Скачать · демо")
-                              : page.currentModel.runtime === "starting" ? qsTr("Отменить запуск")
+                              : page.currentModel.runtime === "starting" || page.currentModel.runtime === "checking"
+                              ? qsTr("Отменить запуск")
+                              : page.currentModel.runtime === "stopping" ? qsTr("Остановка…")
                               : page.currentModel.runtime === "running" ? qsTr("Остановить")
                               : qsTr("Запустить")
                         secondary: page.currentModel && (page.currentModel.runtime === "running"
@@ -133,7 +139,7 @@ Shared.AppPage {
                         visible: page.hub.isMock && page.currentModel && page.currentModel.runtime !== "running"
                                  && !page.currentModel.downloading
                         width: parent.width
-                        text: qsTr("После запуска доступна приложениям.")
+                        text: qsTr("Модель можно запустить без создания чата.")
                         wrapMode: Text.WordWrap
                         font.pixelSize: Theme.fontSizeExtraSmall
                         color: Style.AppStyle.secondary
@@ -189,14 +195,22 @@ Shared.AppPage {
             }
             Shared.Notice {
                 text: page.hub.isMock ? qsTr("Демо · характеристики и работа модели имитируются")
-                                     : qsTr("Файл сохранён. Запуск и чат станут доступны после подключения движка.")
+                                     : qsTr("Модель работает на устройстве. История чатов сохраняется в приложении.")
+            }
+            Shared.Notice {
+                visible: !page.hub.isMock && page.hub.errorText.length > 0
+                text: page.hub.errorText
+            }
+            Shared.Notice {
+                visible: page.currentModel && page.currentModel.plainCompletion === true
+                text: qsTr("У модели нет шаблона диалога: она продолжает введённый текст. Для общения выберите чат-модель.")
             }
             Shared.Notice {
                 visible: !page.hub.isMock && page.currentModel !== null
                 text: page.currentModel && page.currentModel.imported ? "SHA-256: " + page.currentModel.id : ""
             }
             Column {
-                visible: page.hub.isMock && page.currentModel && page.currentModel.installed
+                visible: page.currentModel && page.currentModel.installed
                 width: parent.width
                 spacing: Theme.paddingMedium
 

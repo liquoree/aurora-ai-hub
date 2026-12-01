@@ -201,7 +201,7 @@ public:
         QVERIFY(writeFile(root + "/import-stale.part", "partial"));
         {
             ModelManager manager(root);
-            QVERIFY(artifacts(root).isEmpty());
+            QCOMPARE(artifacts(root).size(), 1);
             ModelManager second(root);
             QVERIFY(!second.errorText().isEmpty());
         }
@@ -262,6 +262,90 @@ public:
         QVERIFY(!manager.models().first().toMap().value("name").toString().isEmpty());
     }
 
+    void missingIndexPreservesFiles()
+    {
+        QTemporaryDir directory;
+        const QString root = directory.path() + "/models";
+        const QString source = directory.path() + "/model.gguf";
+        QVERIFY(writeFile(source, fixture()));
+        QString stored;
+        {
+            ModelManager manager(root);
+            QVERIFY(manager.importFile(QUrl::fromLocalFile(source)));
+            QTRY_VERIFY(!manager.importing());
+            stored = manager.models().first().toMap().value("filePath").toString();
+        }
+        QVERIFY(QFile::remove(root + "/index.json"));
+        {
+            ModelManager manager(root);
+            QVERIFY(QFileInfo::exists(stored));
+            QVERIFY(!manager.errorText().isEmpty());
+            QVERIFY(manager.importFile(QUrl::fromLocalFile(source)));
+            QTRY_VERIFY(!manager.importing());
+            QCOMPARE(manager.models().size(), 1);
+        }
+        ModelManager restored(root);
+        QCOMPARE(restored.models().size(), 1);
+        QVERIFY(QFileInfo::exists(stored));
+    }
+
+    void sameSizeCorruptionRepair()
+    {
+        QTemporaryDir directory;
+        const QString source = directory.path() + "/model.gguf";
+        const QByteArray bytes = fixture();
+        QVERIFY(writeFile(source, bytes));
+        ModelManager manager(directory.path() + "/models");
+        QVERIFY(manager.importFile(QUrl::fromLocalFile(source)));
+        QTRY_VERIFY(!manager.importing());
+        const QVariantMap row = manager.models().first().toMap();
+        const QString stored = row.value("filePath").toString(), id = row.value("id").toString();
+        {
+            QFile corrupt(stored);
+            QVERIFY(corrupt.open(QIODevice::ReadWrite));
+            QVERIFY(corrupt.seek(100));
+            QCOMPARE(corrupt.write("z", 1), qint64(1));
+        }
+        bool valid = true;
+        connect(&manager, &ModelManager::verificationFinished, &manager,
+                [&](const QString &, bool success) { valid = success; });
+        QVERIFY(manager.verifyModel(id));
+        QTRY_VERIFY(!manager.importing());
+        QVERIFY(!valid);
+        QVERIFY(manager.importFile(QUrl::fromLocalFile(source)));
+        QTRY_VERIFY(!manager.importing());
+        QFile repaired(stored);
+        QVERIFY(repaired.open(QIODevice::ReadOnly));
+        QCOMPARE(repaired.readAll(), bytes);
+        QVERIFY(manager.verifyModel(id));
+        QTRY_VERIFY(!manager.importing());
+        QVERIFY(valid);
+    }
+
+    void recoverWithoutOriginal()
+    {
+        QTemporaryDir directory;
+        const QString root = directory.path() + "/models", source = directory.path() + "/original.gguf";
+        QVERIFY(writeFile(source, fixture()));
+        QString id;
+        {
+            ModelManager manager(root);
+            QVERIFY(manager.importFile(QUrl::fromLocalFile(source)));
+            QTRY_VERIFY(!manager.importing());
+            id = manager.models().first().toMap().value("id").toString();
+        }
+        QVERIFY(QFile::remove(source));
+        QVERIFY(writeFile(root + "/index.json", "broken index"));
+        ModelManager manager(root);
+        QVERIFY(manager.recoveryNeeded());
+        QVERIFY(manager.recoverIndex());
+        QTRY_VERIFY(!manager.importing());
+        QCOMPARE(manager.models().size(), 1);
+        QCOMPARE(manager.models().first().toMap().value("id").toString(), id);
+        QVERIFY(!manager.recoveryNeeded());
+        QCOMPARE(QDir(root).entryList(QStringList() << "index.json.backup-*").size(), 1);
+    }
+
     void actualStoriesModel()
     {
         const QString source = QString::fromLocal8Bit(qgetenv("GGUF_TEST_MODEL"));
@@ -297,7 +381,10 @@ int main(int argc, char **argv)
         {"interruption recovery, lock, corrupt index", [&]() { tests.interruptedAndCorruptStorage(); }},
         {"changed source, missing file, repair", [&]() { tests.changedSourceAndMissingStoredFile(); }},
         {"process crash recovery and dot filename", [&]() { tests.processCrashRecovery(); }},
-        {"actual stories260K SHA-256", [&]() { tests.actualStoriesModel(); }}
+        {"actual stories260K SHA-256", [&]() { tests.actualStoriesModel(); }},
+        {"missing index preserves files and allows reimport", [&]() { tests.missingIndexPreservesFiles(); }},
+        {"same-size corruption verification and repair", [&]() { tests.sameSizeCorruptionRepair(); }},
+        {"recover corrupt index without original file", [&]() { tests.recoverWithoutOriginal(); }}
     };
     int failures = 0;
     for (const auto &test : cases) {

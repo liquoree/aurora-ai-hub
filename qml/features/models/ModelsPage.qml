@@ -54,7 +54,7 @@ Shared.AppPage {
             }
             Shared.Notice {
                 text: page.hub.isMock ? qsTr("Демо · модели и ответы тестовые")
-                                     : qsTr("Локальные модели · движок ещё не подключён")
+                                     : qsTr("Ваш ИИ работает на устройстве")
             }
             Shared.ActionButton {
                 x: Theme.horizontalPageMargin

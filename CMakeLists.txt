@@ -1,9 +1,12 @@
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 3.14)
 project(ru.auroraaihub.aurora_ai_hub CXX)
 set(CMAKE_CXX_STANDARD 11)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build type" FORCE)
+endif()
 
-find_package (Qt5 COMPONENTS Core Network Qml Gui Quick LinguistTools REQUIRED)
+find_package (Qt5 COMPONENTS Core Network Sql Qml Gui Quick LinguistTools REQUIRED)
 
 include(FindPkgConfig)
 pkg_search_module(AURORA auroraapp REQUIRED)
@@ -22,6 +25,14 @@ set(SOURCES
     src/main.cpp
     core/models/ModelManager.h
     core/models/ModelManager.cpp
+    core/runtime/RuntimeManager.h
+    core/runtime/RuntimeManager.cpp
+    core/inference/AiClient.h
+    core/inference/AiClient.cpp
+    core/chat/ChatStore.h
+    core/chat/ChatStore.cpp
+    core/chat/ChatSession.h
+    core/chat/ChatSession.cpp
     qml/${short_name}.qml
     qml/cover/DefaultCoverPage.qml
 
@@ -61,12 +72,26 @@ if(BUILD_MODEL_TESTS)
     add_test(NAME modelmanager COMMAND modelmanager_check)
 endif()
 
+option(BUILD_LOCAL_CHAT_TESTS "Build local runtime and chat checks" OFF)
+if(BUILD_LOCAL_CHAT_TESTS)
+    enable_testing()
+    add_executable(local_chat_check tests/unit/local-chat-check.cpp
+        core/models/ModelManager.cpp core/models/ModelManager.h
+        core/runtime/RuntimeManager.cpp core/runtime/RuntimeManager.h
+        core/inference/AiClient.cpp core/inference/AiClient.h
+        core/chat/ChatStore.cpp core/chat/ChatStore.h
+        core/chat/ChatSession.cpp core/chat/ChatSession.h)
+    target_link_libraries(local_chat_check Qt5::Core Qt5::Network Qt5::Sql)
+    add_test(NAME local_chat COMMAND local_chat_check)
+endif()
+
 set(CMAKE_SKIP_RPATH FALSE)
 set(CMAKE_BUILD_WITH_INSTALL_RPATH TRUE)
 set(CMAKE_INSTALL_RPATH "${CMAKE_INSTALL_PREFIX}/share/${PROJECT_NAME}/lib")
 
 add_executable(${PROJECT_NAME} ${SOURCES} ${QmFiles})
 target_compile_definitions(${PROJECT_NAME} PRIVATE
+    AURORA_LLAMA_PATH="${CMAKE_INSTALL_PREFIX}/libexec/${PROJECT_NAME}/llama-server"
     $<$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>:QT_QML_DEBUG>
 )
 target_include_directories(${PROJECT_NAME} PRIVATE
@@ -75,8 +100,13 @@ target_include_directories(${PROJECT_NAME} PRIVATE
 >)
 target_link_libraries(${PROJECT_NAME} PRIVATE
     Qt5::Quick
+    Qt5::Network
+    Qt5::Sql
     ${AURORA_LDFLAGS}
 )
+target_link_options(${PROJECT_NAME} PRIVATE "-Wl,--as-needed")
+
+include(core/runtime/llama.cmake)
 
 install(TARGETS ${PROJECT_NAME}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}

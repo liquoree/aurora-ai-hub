@@ -75,10 +75,12 @@ BackgroundItem {
         StatusPill {
             tone: row.itemData.runtime === "running" ? "positive"
                   : row.itemData.runtime === "error" ? "negative" : "neutral"
-            text: row.itemData.imported ? (row.itemData.available ? qsTr("Движок не подключён") : qsTr("Файл недоступен"))
+            text: row.itemData.imported && !row.itemData.available ? qsTr("Файл недоступен")
                   : row.itemData.downloading ? qsTr("Загрузка · %1%").arg(row.itemData.download)
                   : !row.itemData.installed ? qsTr("В каталоге")
-                  : row.itemData.runtime === "running" ? qsTr("Доступна приложениям")
+                  : row.itemData.runtime === "running" ? qsTr("Запущена")
+                  : row.itemData.runtime === "checking" ? qsTr("Проверяется файл…")
+                  : row.itemData.runtime === "stopping" ? qsTr("Останавливается…")
                   : row.itemData.runtime === "starting" ? qsTr("Запускается…")
                   : row.itemData.runtime === "error" ? qsTr("Ошибка запуска")
                   : row.catalogEntry ? qsTr("Установлена") : qsTr("Готова к запуску")
