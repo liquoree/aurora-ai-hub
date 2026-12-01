@@ -46,8 +46,18 @@ Shared.AppPage {
                 }
             }
             Shared.Notice {
-                text: qsTr("Демонстрационный режим: модели, загрузки и ответы тестовые. "
-                           + "История и настройки оформления сбросятся после закрытия приложения.")
+                text: page.hub.isMock ? qsTr("Демонстрационный режим: модели, загрузки и ответы тестовые. История сбрасывается после закрытия.")
+                                     : qsTr("Импортированные модели сохраняются после закрытия. Движок и скачивание ещё не подключены. Тема хранится до закрытия.")
+            }
+            Shared.ActionButton {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                text: page.hub.isMock ? qsTr("Вернуться к локальным моделям") : qsTr("Открыть демо-интерфейс")
+                enabled: !page.hub.manager.importing
+                onClicked: {
+                    page.hub.demoMode = !page.hub.demoMode;
+                    pageStack.pop();
+                }
             }
             Shared.Surface {
                 visible: page.hub && page.hub.isMock

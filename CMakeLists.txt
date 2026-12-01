@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.5)
 project(ru.auroraaihub.aurora_ai_hub CXX)
+set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package (Qt5 COMPONENTS Core Network Qml Gui Quick LinguistTools REQUIRED)
 
@@ -18,6 +20,8 @@ qt5_add_translation(QmFiles ${TsFiles})
 
 set(SOURCES
     src/main.cpp
+    core/models/ModelManager.h
+    core/models/ModelManager.cpp
     qml/${short_name}.qml
     qml/cover/DefaultCoverPage.qml
 
@@ -26,6 +30,8 @@ set(SOURCES
     qml/features/chat/ChatPage.qml
     qml/features/chat/ChatView.qml
     qml/features/models/InstalledModels.qml
+    qml/features/models/ImportModelPage.qml
+    qml/features/models/ModelHub.qml
     qml/features/models/ModelPage.qml
     qml/features/models/ModelsPage.qml
     qml/features/settings/SettingsPage.qml
@@ -46,6 +52,14 @@ set(SOURCES
     qml/shared/style/AppStyle.qml
     qml/shared/style/qmldir
 )
+
+option(BUILD_MODEL_TESTS "Build ModelManager tests" OFF)
+if(BUILD_MODEL_TESTS)
+    enable_testing()
+    add_executable(modelmanager_check tests/unit/modelmanager-check.cpp core/models/ModelManager.cpp core/models/ModelManager.h)
+    target_link_libraries(modelmanager_check Qt5::Core)
+    add_test(NAME modelmanager COMMAND modelmanager_check)
+endif()
 
 set(CMAKE_SKIP_RPATH FALSE)
 set(CMAKE_BUILD_WITH_INSTALL_RPATH TRUE)

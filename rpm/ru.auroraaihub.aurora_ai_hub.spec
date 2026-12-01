@@ -17,8 +17,9 @@ BuildRequires:  pkgconfig(Qt5Quick)
 
 %description
 Интерфейс управления локальными ИИ-моделями для ОС Аврора.
-Текущая версия использует демонстрационные модели и чаты.
-Интеграция движка, загрузок и API ещё не выполнена.
+Поддерживаются импорт локальных GGUF и постоянный список моделей.
+Демонстрационный интерфейс доступен отдельно в настройках.
+Интеграция движка, скачивания и API ещё не выполнена.
 
 %prep
 %autosetup
@@ -40,4 +41,5 @@ BuildRequires:  pkgconfig(Qt5Quick)
 
 %changelog
 * Tue Dec 01 2026 Aurora AI Hub contributors - 0.1-1
+- add persistent local GGUF import with progress and cancellation
 - package the model and chat UI with demonstration data

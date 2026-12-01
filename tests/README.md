@@ -22,6 +22,47 @@ qmltestrunner -input tests/qml -platform offscreen
 Нужны Qt 5, QtQuick и QtTest. Для headless-проверки может понадобиться `QT_QUICK_BACKEND=software`.
 В Windows Aurora SDK инструменты доступны в `C:/AuroraOS/bin/qmllive/`.
 
+## Проверки ModelManager на Qt 5.6.3
+
+`modelmanager_check` использует только Qt Core и собирается опционально с
+`-DBUILD_MODEL_TESTS=ON`; приложение не получает тестовых режимов запуска или новых библиотек.
+На установленном Windows SDK проверено так (имя контейнера и пути сверять с Docker mounts):
+
+```powershell
+$engine = 'aurora-os-build-engine-5.2.1.200-mb2_Lenovo'
+$repo = '/c/Users/Lenovo/Projects/aurora-ai-hub'
+docker exec --user mersdk --workdir "$repo/build/gguf-import-rpm" $engine `
+    mb2 --target AuroraOS-5.2.1.200-x86_64 build-shell `
+    cmake -S $repo -B "$repo/build/gguf-import-checks" -GNinja -DBUILD_MODEL_TESTS=ON
+docker exec --user mersdk --workdir "$repo/build/gguf-import-rpm" $engine `
+    mb2 --target AuroraOS-5.2.1.200-x86_64 build-shell `
+    ninja -C "$repo/build/gguf-import-checks" modelmanager_check
+```
+
+Передать `modelmanager_check` и `stories260K.gguf` в отдельную папку эмулятора через SCP
+с ключом и SSH-портом из `sfdk device list`, затем выставить тестовому бинарнику `chmod u+x`.
+Эмулятор не должен запускать Windows-исполняемые файлы. В проверенном окружении ключ SDK —
+`C:/AuroraOS/vmshare/ssh/private_keys/sdk`, порт — 2223, пользователь — `defaultuser`.
+
+```powershell
+& C:/AuroraOS/bin/sfdk.exe --no-session emulator exec AuroraOS-5.2.1.200 -- `
+    env QT_LOGGING_TO_CONSOLE=1 `
+    GGUF_TEST_MODEL=/home/defaultuser/Downloads/aurora-ai-hub-tests/stories260K.gguf `
+    /home/defaultuser/Downloads/aurora-ai-hub-tests/modelmanager_check
+```
+
+Тесты работают в QTemporaryDir и не меняют пользовательский список. Нехватка места
+моделируется переопределением `availableBytes()`, сбой индекса — препятствием записи;
+это не проверка физического заполнения файловой системы. Отдельно проверяются
+очистка после аварийного выхода дочернего процесса и повторный импорт отсутствующего файла.
+Проверка настоящей stories260K обязательна для этого раннера: переменная `GGUF_TEST_MODEL`
+должна указывать на модель с SHA-256 из [core/runtime/README](../core/runtime/README.md).
+
+Ручной прогон нового RPM: пустой реальный список → импорт через FilePickerPage → успех →
+повтор того же содержимого → ошибка дубликата; неверный файл → ошибка заголовка;
+большой файл → прогресс → отмена без `.part` и новой записи; перезапуск → прежний список.
+Для реального файла не должны появляться демо-ответы или успешный запуск движка.
+
 ## Сборка Aurora SDK и устаревшие пути CMake
 
 После переключения ветки или переноса QML повторно сконфигурировать CMake в Aurora IDE.
