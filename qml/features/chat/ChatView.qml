@@ -59,7 +59,7 @@ Item {
             spacing: Theme.paddingSmall
             Shared.ScreenHeader {
                 title: view.validChat ? view.chat.title : qsTr("Чат недоступен")
-                subtitle: view.currentModel ? view.currentModel.name + qsTr(" · демо") : ""
+                subtitle: view.currentModel ? view.currentModel.name + (view.hub.isMock ? qsTr(" · демо") : "") : ""
                 backVisible: true
                 onBackRequested: pageStack.pop()
             }
@@ -87,7 +87,7 @@ Item {
                     width: parent.width - 2 * Theme.paddingMedium
                     spacing: Theme.paddingSmall
                     Label {
-                        text: model.role === "user" ? qsTr("Вы") : qsTr("Помощник · демо")
+                        text: model.role === "user" ? qsTr("Вы") : view.hub.isMock ? qsTr("Помощник · демо") : qsTr("Помощник")
                         font.pixelSize: Theme.fontSizeExtraSmall
                         font.bold: true
                         color: model.role === "user" ? Style.AppStyle.accentText : Style.AppStyle.accent
