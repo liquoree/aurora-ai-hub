@@ -53,6 +53,9 @@ C++ / Qt 5, Qt Quick / QML, Sailfish Silica, Qt Network, CMake, RPM, Aurora SDK.
 4. Выберите комплект сборки **AuroraOS 5.2.1.200 x86_64** и настройте Build Engine / Emulator.
 5. Нажмите **Ctrl+R** для сборки RPM, установки и запуска в эмуляторе.
 
+Сборка текущего дерева в RPM x86_64 подтверждена 2026-12-01. После переноса QML или смены ветки
+повторно сконфигурируйте CMake; [проверенный запуск MB2 и устранение старых путей](tests/README.md#сборка-aurora-sdk-и-устаревшие-пути-cmake).
+
 ### Windows
 
 Следуйте [официальной инструкции для Windows](https://developer.auroraos.ru/doc/sdk/app_development/setup/setup_windows). Проверьте требования к виртуализации и необходимым компонентам. Для путей SDK и проекта лучше использовать латиницу без пробелов.
