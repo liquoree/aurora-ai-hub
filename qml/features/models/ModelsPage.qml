@@ -15,12 +15,20 @@ Shared.AppPage {
     function openSettings() {
         pageStack.push(Qt.resolvedUrl("../settings/SettingsPage.qml"), { hub: hub });
     }
+    function openImport() {
+        pageStack.push(Qt.resolvedUrl("ImportModelPage.qml"), { manager: page.hub.manager });
+    }
 
     SilicaFlickable {
         anchors.fill: parent
         contentHeight: content.height + Theme.paddingMedium
 
         PullDownMenu {
+            MenuItem {
+                text: qsTr("Импортировать GGUF")
+                visible: !page.hub.isMock
+                onClicked: page.openImport()
+            }
             MenuItem {
                 text: qsTr("Настройки")
                 onClicked: page.openSettings()
@@ -44,7 +52,22 @@ Shared.AppPage {
                 currentIndex: page.catalogSelected ? 1 : 0
                 onSelected: page.catalogSelected = index === 1
             }
-            Shared.Notice { text: qsTr("Демо · модели и ответы тестовые") }
+            Shared.Notice {
+                text: page.hub.isMock ? qsTr("Демо · модели и ответы тестовые")
+                                     : qsTr("Локальные модели · движок ещё не подключён")
+            }
+            Shared.ActionButton {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                visible: !page.hub.isMock
+                text: page.hub.manager.importing ? qsTr("Импорт · %1%").arg(Math.floor(page.hub.manager.progress * 100))
+                                                : qsTr("+ Импортировать GGUF")
+                onClicked: page.openImport()
+            }
+            Shared.Notice {
+                visible: !page.hub.isMock && page.hub.errorText.length > 0
+                text: page.hub.errorText
+            }
             InstalledModels {
                 hub: page.hub
                 visible: !page.catalogSelected
@@ -53,8 +76,12 @@ Shared.AppPage {
             }
             Catalog.CatalogBrowser {
                 hub: page.hub
-                visible: page.catalogSelected
+                visible: page.catalogSelected && page.hub.isMock
                 onSelected: page.openModel(modelId)
+            }
+            Shared.Notice {
+                visible: page.catalogSelected && !page.hub.isMock
+                text: qsTr("Скачивание из каталога ещё не подключено. Импортируйте локальный GGUF-файл.")
             }
         }
         VerticalScrollDecorator { }

@@ -29,10 +29,11 @@ Column {
     Shared.Notice {
         visible: view.entries.length === 0
         text: view.query.length ? qsTr("Ничего не найдено. Измените запрос.")
-                               : qsTr("Моделей пока нет. Выберите модель в каталоге.")
+                               : view.hub.isMock ? qsTr("Моделей пока нет. Выберите модель в каталоге.")
+                                                 : qsTr("Моделей пока нет. Импортируйте локальный GGUF-файл.")
     }
     Shared.ActionButton {
-        visible: view.entries.length === 0 && !view.query.length
+        visible: view.hub.isMock && view.entries.length === 0 && !view.query.length
         anchors.horizontalCenter: parent.horizontalCenter
         width: parent.width - 2 * Theme.horizontalPageMargin
         text: qsTr("Открыть каталог")

@@ -56,7 +56,8 @@ BackgroundItem {
                 }
                 Label {
                     width: parent.width
-                    text: row.itemData.parameters + qsTr(" параметров · ") + row.itemData.size
+                    text: row.itemData.imported ? "GGUF v" + row.itemData.ggufVersion + " · " + row.itemData.size
+                                               : row.itemData.parameters + qsTr(" параметров · ") + row.itemData.size
                     font.pixelSize: Theme.fontSizeExtraSmall
                     wrapMode: Text.WordWrap
                     color: Style.AppStyle.secondary
@@ -74,7 +75,8 @@ BackgroundItem {
         StatusPill {
             tone: row.itemData.runtime === "running" ? "positive"
                   : row.itemData.runtime === "error" ? "negative" : "neutral"
-            text: row.itemData.downloading ? qsTr("Загрузка · %1%").arg(row.itemData.download)
+            text: row.itemData.imported ? (row.itemData.available ? qsTr("Движок не подключён") : qsTr("Файл недоступен"))
+                  : row.itemData.downloading ? qsTr("Загрузка · %1%").arg(row.itemData.download)
                   : !row.itemData.installed ? qsTr("В каталоге")
                   : row.itemData.runtime === "running" ? qsTr("Доступна приложениям")
                   : row.itemData.runtime === "starting" ? qsTr("Запускается…")

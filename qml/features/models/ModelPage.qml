@@ -37,8 +37,8 @@ Shared.AppPage {
             }
             MenuItem {
                 visible: page.currentModel && page.currentModel.installed
-                text: qsTr("Удалить модель и её чаты")
-                onClicked: removeRemorse.execute(qsTr("Удаление демо-модели и её чатов"), function() {
+                text: page.hub.isMock ? qsTr("Удалить модель и её чаты") : qsTr("Удалить файл модели")
+                onClicked: removeRemorse.execute(page.hub.isMock ? qsTr("Удаление демо-модели и её чатов") : qsTr("Удаление импортированной модели"), function() {
                     if (page.hub.removeModel(page.modelId)) pageStack.pop();
                 })
             }
@@ -111,13 +111,15 @@ Shared.AppPage {
                     Shared.StatusPill {
                         tone: page.currentModel && page.currentModel.runtime === "running" ? "positive"
                               : page.currentModel && page.currentModel.runtime === "error" ? "negative" : "neutral"
-                        text: !page.currentModel ? "" : !page.currentModel.installed ? qsTr("Можно добавить")
+                        text: !page.currentModel ? "" : page.currentModel.imported ? qsTr("Движок не подключён")
+                              : !page.currentModel.installed ? qsTr("Можно добавить")
                               : page.currentModel.runtime === "running" ? qsTr("Доступна приложениям")
                               : page.currentModel.runtime === "starting" ? qsTr("Запускается…")
                               : page.currentModel.runtime === "error" ? qsTr("Не удалось запустить")
                               : qsTr("Готова к запуску")
                     }
                     Shared.ActionButton {
+                        visible: page.hub.isMock
                         text: !page.currentModel ? "" : page.currentModel.downloading ? qsTr("Отменить загрузку")
                               : !page.currentModel.installed ? qsTr("Скачать · демо")
                               : page.currentModel.runtime === "starting" ? qsTr("Отменить запуск")
@@ -128,7 +130,7 @@ Shared.AppPage {
                         onClicked: page.primaryAction()
                     }
                     Label {
-                        visible: page.currentModel && page.currentModel.runtime !== "running"
+                        visible: page.hub.isMock && page.currentModel && page.currentModel.runtime !== "running"
                                  && !page.currentModel.downloading
                         width: parent.width
                         text: qsTr("После запуска доступна приложениям.")
@@ -141,7 +143,7 @@ Shared.AppPage {
                         visible: page.currentModel && page.currentModel.downloading
                         minimumValue: 0
                         maximumValue: 100
-                        value: page.currentModel ? page.currentModel.download : 0
+                        value: page.currentModel && page.currentModel.downloading ? page.currentModel.download : 0
                         label: qsTr("Тестовая загрузка")
                         valueText: Math.round(value) + "%"
                     }
@@ -168,7 +170,7 @@ Shared.AppPage {
                     width: (parent.width - 2 * parent.spacing) / 3
                     height: metrics.tileHeight
                     value: page.currentModel ? page.currentModel.parameters : ""
-                    caption: qsTr("Параметры")
+                    caption: page.currentModel && page.currentModel.imported ? qsTr("Тензоры") : qsTr("Параметры")
                 }
                 Shared.MetricTile {
                     id: diskMetric
@@ -185,9 +187,16 @@ Shared.AppPage {
                     caption: qsTr("RAM, оценка")
                 }
             }
-            Shared.Notice { text: qsTr("Демо · характеристики и работа модели имитируются") }
+            Shared.Notice {
+                text: page.hub.isMock ? qsTr("Демо · характеристики и работа модели имитируются")
+                                     : qsTr("Файл сохранён. Запуск и чат станут доступны после подключения движка.")
+            }
+            Shared.Notice {
+                visible: !page.hub.isMock && page.currentModel !== null
+                text: page.currentModel && page.currentModel.imported ? "SHA-256: " + page.currentModel.id : ""
+            }
             Column {
-                visible: page.currentModel && page.currentModel.installed
+                visible: page.hub.isMock && page.currentModel && page.currentModel.installed
                 width: parent.width
                 spacing: Theme.paddingMedium
 
