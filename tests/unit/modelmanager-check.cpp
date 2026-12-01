@@ -202,6 +202,8 @@ public:
         {
             ModelManager manager(root);
             QCOMPARE(artifacts(root).size(), 1);
+            QVERIFY(QFileInfo::exists(orphan));
+            QVERIFY(!QFileInfo::exists(root + "/import-stale.part"));
             ModelManager second(root);
             QVERIFY(!second.errorText().isEmpty());
         }
@@ -252,10 +254,17 @@ public:
         QProcess child;
         child.start(QCoreApplication::applicationFilePath(), QStringList() << "--interrupt-import" << root << source);
         QVERIFY(child.waitForFinished(10000));
+        QCOMPARE(child.exitStatus(), QProcess::NormalExit);
         QCOMPARE(child.exitCode(), 0);
-        QCOMPARE(artifacts(root).size(), 1);
+        // на linux qt может использовать безымянный файл: после аварии видимого .part тогда нет.
+        const QStringList leftovers = artifacts(root);
+        QVERIFY(leftovers.size() <= 1);
+        for (const QString &file : leftovers)
+            QVERIFY(file.startsWith("import-") && file.endsWith(".part"));
+        QVERIFY(!QFileInfo::exists(root + "/index.json"));
         ModelManager manager(root);
         QVERIFY(manager.errorText().isEmpty());
+        QVERIFY(manager.models().isEmpty());
         QVERIFY(artifacts(root).isEmpty());
         QVERIFY(manager.importFile(QUrl::fromLocalFile(source)));
         QTRY_VERIFY(!manager.importing());
@@ -366,7 +375,7 @@ int main(int argc, char **argv)
     if (application.arguments().value(1) == "--interrupt-import") {
         ModelManager manager(application.arguments().value(2));
         QObject::connect(&manager, &ModelManager::importChanged, &manager, [&]() {
-            if (manager.importing() && manager.progress() > 0) std::_Exit(0);
+            if (manager.importing() && manager.progress() > 0 && manager.progress() < 1) std::_Exit(0);
         });
         if (!manager.importFile(QUrl::fromLocalFile(application.arguments().value(3)))) return 1;
         return application.exec();
