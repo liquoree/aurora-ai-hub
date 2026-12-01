@@ -1,3 +1,6 @@
+# сохраняем changelog: sdk по умолчанию удаляет все записи
+%global _changelog_trimage 0
+
 Name:       ru.auroraaihub.aurora_ai_hub
 Summary:    Локальная платформа для работы с ИИ-моделями
 Version:    0.1
@@ -13,7 +16,9 @@ BuildRequires:  pkgconfig(Qt5Qml)
 BuildRequires:  pkgconfig(Qt5Quick)
 
 %description
-Приложение для загрузки, хранения и запуска локальных языковых моделей на ОС Аврора. Поддерживает чат с ИИ и предоставляет API для других приложений.
+Интерфейс управления локальными ИИ-моделями для ОС Аврора.
+Текущая версия использует демонстрационные модели и чаты.
+Интеграция движка, загрузок и API ещё не выполнена.
 
 %prep
 %autosetup
@@ -32,3 +37,7 @@ BuildRequires:  pkgconfig(Qt5Quick)
 %{_datadir}/%{name}
 %{_datadir}/applications/%{name}.desktop
 %{_datadir}/icons/hicolor/*/apps/%{name}.png
+
+%changelog
+* Tue Dec 01 2026 Aurora AI Hub contributors - 0.1-1
+- package the model and chat UI with demonstration data
