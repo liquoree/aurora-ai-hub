@@ -6,7 +6,7 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build type" FORCE)
 endif()
 
-find_package (Qt5 COMPONENTS Core Network Sql Qml Gui Quick LinguistTools REQUIRED)
+find_package (Qt5 COMPONENTS Core Network Sql Qml Gui Quick DBus LinguistTools REQUIRED)
 
 include(FindPkgConfig)
 pkg_search_module(AURORA auroraapp REQUIRED)
@@ -33,6 +33,8 @@ set(SOURCES
     core/chat/ChatStore.cpp
     core/chat/ChatSession.h
     core/chat/ChatSession.cpp
+    core/integrations/dbus/ChatApi.h
+    core/integrations/dbus/ChatApi.cpp
     qml/${short_name}.qml
     qml/cover/DefaultCoverPage.qml
 
@@ -102,15 +104,37 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     Qt5::Quick
     Qt5::Network
     Qt5::Sql
+    Qt5::DBus
     ${AURORA_LDFLAGS}
 )
 target_link_options(${PROJECT_NAME} PRIVATE "-Wl,--as-needed")
 
 include(core/runtime/llama.cmake)
 
+add_executable(ru.auroraaihub.smart_notes examples/smart-notes/main.cpp examples/smart-notes/smart-notes.qrc)
+target_link_libraries(ru.auroraaihub.smart_notes PRIVATE Qt5::Quick Qt5::DBus ${AURORA_LDFLAGS})
+set_target_properties(ru.auroraaihub.smart_notes PROPERTIES
+    INSTALL_RPATH ""
+    BUILD_WITH_INSTALL_RPATH FALSE
+    SKIP_BUILD_RPATH TRUE
+)
+
 install(TARGETS ${PROJECT_NAME}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
+install(TARGETS ru.auroraaihub.smart_notes RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(FILES
+    examples/smart-notes/icons/86x86-ru.auroraaihub.smart_notes.png
+    DESTINATION share/icons/hicolor/86x86/apps RENAME ru.auroraaihub.smart_notes.png)
+install(FILES
+    examples/smart-notes/icons/108x108-ru.auroraaihub.smart_notes.png
+    DESTINATION share/icons/hicolor/108x108/apps RENAME ru.auroraaihub.smart_notes.png)
+install(FILES
+    examples/smart-notes/icons/128x128-ru.auroraaihub.smart_notes.png
+    DESTINATION share/icons/hicolor/128x128/apps RENAME ru.auroraaihub.smart_notes.png)
+install(FILES
+    examples/smart-notes/icons/172x172-ru.auroraaihub.smart_notes.png
+    DESTINATION share/icons/hicolor/172x172/apps RENAME ru.auroraaihub.smart_notes.png)
 install(DIRECTORY qml
     DESTINATION share/${PROJECT_NAME}
     FILES_MATCHING
@@ -132,12 +156,12 @@ foreach(_size IN LISTS IconSize)
     install(FILES icons/${_size}/${PROJECT_NAME}.png DESTINATION share/icons/hicolor/${_size}/apps)
 endforeach()
 
-install(FILES ${PROJECT_NAME}.desktop
+install(FILES ${PROJECT_NAME}.desktop examples/smart-notes/ru.auroraaihub.smart_notes.desktop
     DESTINATION share/applications
 )
 
 # дополнительные ресурсы для дерева проекта в aurora ide
-file(GLOB_RECURSE IconFiles "${CMAKE_CURRENT_SOURCE_DIR}/icons/*.png")
+file(GLOB_RECURSE IconFiles "${CMAKE_CURRENT_SOURCE_DIR}/icons/*.png" "${CMAKE_CURRENT_SOURCE_DIR}/examples/smart-notes/icons/*.png")
 
 add_custom_target(distfiles
     SOURCES
