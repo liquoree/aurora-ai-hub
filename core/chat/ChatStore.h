@@ -19,6 +19,7 @@ public:
     QVariantList context(const QString &id) const;
     QString create(const QString &modelId);
     bool saveDraft(const QString &id, const QString &text);
+    bool removeChat(const QString &id);
     QString beginReply(const QString &chatId, const QString &text);
     bool updateReply(const QString &messageId, const QString &text, const QString &status);
     bool removeModel(const QString &modelId);
