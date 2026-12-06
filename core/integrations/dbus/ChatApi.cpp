@@ -29,9 +29,14 @@ ChatApi::ChatApi(ChatSession *session, ChatStore *store, QObject *parent)
 
 bool ChatApi::registerOnBus()
 {
-    return m_bus.registerService(QString::fromLatin1(serviceName))
-            && m_bus.registerObject(QString::fromLatin1(objectPath), this,
-                                    QDBusConnection::ExportAllSlots);
+    const QString service = QString::fromLatin1(serviceName);
+    if (!m_bus.registerService(service)) return false;
+    if (!m_bus.registerObject(QString::fromLatin1(objectPath), this,
+                              QDBusConnection::ExportAllSlots)) {
+        m_bus.unregisterService(service);
+        return false;
+    }
+    return true;
 }
 
 QString ChatApi::summarize(const QString &text)
@@ -55,18 +60,24 @@ QString ChatApi::summarize(const QString &text)
     }
     m_request = message();
     m_pending = true;
+    // sendMessage() can complete with an error synchronously (for example if
+    // AiClient refuses to start). Mark the D-Bus call delayed before it emits
+    // ChatSession::changed, otherwise inspectRequest() may reply too early.
+    setDelayedReply(true);
     m_chatId = m_session->createChat(modelId);
-    const QString prompt = tr("Сократи следующий текст, сохранив основной смысл и факты.\n\n%1").arg(input);
-    if (m_chatId.isEmpty() || !m_session->sendMessage(m_chatId, prompt)) {
-        m_store->removeChat(m_chatId);
-        m_chatId.clear();
-        m_pending = false;
-        sendErrorReply(QStringLiteral("org.auroraaihub.Error.RequestFailed"),
-                       m_session->errorText().isEmpty() ? tr("Не удалось отправить запрос.") : m_session->errorText());
+    if (m_chatId.isEmpty()) {
+        replyError(QStringLiteral("org.auroraaihub.Error.RequestFailed"),
+                   m_session->errorText().isEmpty() ? tr("Не удалось создать временный чат.") : m_session->errorText());
         return QString();
     }
-    setDelayedReply(true);
+    const QString prompt = tr("Сократи следующий текст, сохранив основной смысл и факты: %1").arg(input);
     m_timeout.start();
+    if (!m_session->sendMessage(m_chatId, prompt)) {
+        m_store->removeChat(m_chatId);
+        m_chatId.clear();
+        replyError(QStringLiteral("org.auroraaihub.Error.RequestFailed"),
+                   m_session->errorText().isEmpty() ? tr("Не удалось отправить запрос.") : m_session->errorText());
+    }
     return QString();
 }
 
