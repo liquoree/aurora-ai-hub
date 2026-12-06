@@ -134,6 +134,13 @@ QString ChatStore::create(const QString &modelId)
     return id;
 }
 
+bool ChatStore::removeChat(const QString &id)
+{
+    if (!m_ready || !execute(QStringLiteral("DELETE FROM chats WHERE id=?"), {id})) return false;
+    emit changed();
+    return true;
+}
+
 bool ChatStore::saveDraft(const QString &id, const QString &text)
 {
     if (!m_ready || !execute(QStringLiteral("UPDATE chats SET draft=? WHERE id=?"), {text, id})) return false;

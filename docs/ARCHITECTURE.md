@@ -100,9 +100,9 @@ RuntimeManager управляет отдельным процессом. AiClien
 
 | Путь при появлении реализации | Назначение и владелец |
 | --- | --- |
-| `integrations/dbus/` | Межприложенческий адаптер; участник 4 |
-| `examples/smart-notes/` | Отдельный потребитель API; участник 4 |
-| `sdk/qt/` | Qt-клиент публичного API после согласования контракта |
+| `core/integrations/dbus/` | Прототип D-Bus адаптера `ChatApi`; контракт и ограничения в [IPC_API](IPC_API.md) |
+| `examples/smart-notes/` | Отдельный QML потребитель `Summarize`; пакетируется отдельным executable |
+| `sdk/qt/` | Qt-клиент публичного API после проверки контракта и Sailjail |
 
 Прежняя standalone-проверка движка сохранена в `core/runtime/README.md`; ветка Issue #9 уже объединена.
 Текущая интеграция использует тот же закреплённый upstream, а её контракт описан в LOCAL_CHAT.
