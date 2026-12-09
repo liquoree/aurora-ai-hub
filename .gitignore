@@ -46,3 +46,16 @@ Thumbs.db
 # qml compilation cache
 *.qmlc
 *.jsc
+
+# generated runtime checkout, build output and local reports
+/llama-runtime/
+/ru.auroraaihub.aurora_ai_hub_autogen/
+/Testing/
+/QtCreatorDeployment.txt
+/debug*.list
+/documentation.list
+/elfbins.list
+/install_manifest.txt
+/llama-server
+/llama-server-packaged
+/ru.auroraaihub.aurora_ai_hub

@@ -1,4 +1,5 @@
 import QtQuick 2.0
+import "../../shared/style" as Style
 import Sailfish.Silica 1.0
 
 import "../catalog" as Catalog
@@ -21,7 +22,7 @@ Shared.AppPage {
 
     SilicaFlickable {
         anchors.fill: parent
-        contentHeight: content.height + Theme.paddingMedium
+        contentHeight: content.y + content.height + Style.AppStyle.paddingMedium
 
         PullDownMenu {
             MenuItem {
@@ -36,8 +37,9 @@ Shared.AppPage {
         }
         Column {
             id: content
+            y: Style.AppStyle.paddingSmall
             width: parent.width
-            spacing: Theme.paddingMedium
+            spacing: Style.AppStyle.paddingMedium
 
             Shared.ScreenHeader {
                 title: qsTr("Модели")
@@ -46,8 +48,8 @@ Shared.AppPage {
                 onSettingsRequested: page.openSettings()
             }
             Shared.SegmentControl {
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * Theme.horizontalPageMargin
+                x: Style.AppStyle.horizontalPageMargin
+                width: parent.width - 2 * Style.AppStyle.horizontalPageMargin
                 labels: [qsTr("Мои модели"), qsTr("Каталог")]
                 currentIndex: page.catalogSelected ? 1 : 0
                 onSelected: page.catalogSelected = index === 1
@@ -57,7 +59,7 @@ Shared.AppPage {
                                      : qsTr("Ваш ИИ работает на устройстве")
             }
             Shared.ActionButton {
-                x: Theme.horizontalPageMargin
+                x: Style.AppStyle.horizontalPageMargin
                 width: parent.width - 2 * x
                 visible: !page.hub.isMock
                 text: page.hub.manager.importing ? qsTr("Импорт · %1%").arg(Math.floor(page.hub.manager.progress * 100))

@@ -3,6 +3,22 @@ import QtQuick 2.0
 
 QtObject {
     property bool dark: true
+
+    readonly property real horizontalPageMargin: 32
+    readonly property real paddingExtraSmall: 8
+    readonly property real paddingSmall: 16
+    readonly property real paddingMedium: 24
+    readonly property real paddingLarge: 32
+    readonly property real fontSizeExtraSmall: 22
+    readonly property real fontSizeControl: 28
+    readonly property real fontSizeSmall: 32
+    readonly property real fontSizeMedium: 36
+    readonly property real fontSizeLarge: 42
+    readonly property real fontSizeExtraLarge: 48
+    readonly property real itemSizeExtraSmall: 88
+    readonly property real itemSizeSmall: 96
+    readonly property real itemSizeMedium: 112
+
     readonly property color background: dark ? "#111116" : "#f4f3f9"
     readonly property color surface: dark ? "#222229" : "#ffffff"
     readonly property color raised: dark ? "#2e2e38" : "#eae8f2"

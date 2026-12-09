@@ -47,4 +47,12 @@ TestCase {
         tryVerify(function() { return boundBackground.toString() !== darkBackground; });
         verify(Qt.colorEqual(boundBackground, Style.AppStyle.background));
     }
+    function test_compact_design_tokens() {
+        var style = Style.AppStyle;
+        compare(style.fontSizeSmall, 32);
+        compare(style.fontSizeExtraSmall, 22);
+        compare(style.horizontalPageMargin, 32);
+        compare(style.paddingExtraSmall, 8);
+        verify(style.itemSizeExtraSmall >= 88);
+    }
 }

@@ -1,4 +1,5 @@
 import QtQuick 2.0
+import "../../shared/style" as Style
 import Sailfish.Silica 1.0
 import "../../shared/components" as Shared
 
@@ -10,11 +11,11 @@ Column {
     signal selected(string modelId)
 
     width: parent.width
-    spacing: Theme.paddingMedium
+    spacing: Style.AppStyle.paddingMedium
 
     Shared.SearchBox {
-        x: Theme.horizontalPageMargin
-        width: parent.width - 2 * Theme.horizontalPageMargin
+        x: Style.AppStyle.horizontalPageMargin
+        width: parent.width - 2 * Style.AppStyle.horizontalPageMargin
         placeholderText: qsTr("Найти модель или задачу")
         onTextChanged: view.query = text
     }

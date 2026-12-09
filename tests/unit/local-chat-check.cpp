@@ -12,6 +12,7 @@
 #include <QJsonObject>
 #include <QDataStream>
 #include <QDebug>
+#include <QSettings>
 #include <functional>
 #include <stdexcept>
 #include <cstdlib>
@@ -166,6 +167,17 @@ void session(const QString &binary, const QString &modelPath, bool real)
     ChatSession hub(&models, &runtime, &store);
     const QString first = hub.createChat(id), second = hub.createChat(id);
     CHECK(!first.isEmpty() && !second.isEmpty());
+    const QString defaultPrompt = hub.systemPrompt();
+    CHECK(!defaultPrompt.trimmed().isEmpty());
+    CHECK(hub.saveSystemPrompt(QStringLiteral("Отвечай одной короткой фразой.")));
+    const QVariantList context = hub.contextMessages(first);
+    CHECK(context.size() == 1);
+    CHECK(context.first().toMap().value("role") == "system");
+    CHECK(context.first().toMap().value("content") == "Отвечай одной короткой фразой.");
+    CHECK(hub.saveSystemPrompt(defaultPrompt));
+    RuntimeManager restoredRuntime(binary);
+    ChatSession restored(&models, &restoredRuntime, &store);
+    CHECK(restored.systemPrompt() == defaultPrompt);
     CHECK(hub.sendMessage(first, "Once upon a time"));
     CHECK(!hub.sendMessage(first, "second parallel request"));
     wait([&]() { return hub.generatingChatId().isEmpty(); }, real ? 150000 : 15000);
@@ -209,6 +221,16 @@ void session(const QString &binary, const QString &modelPath, bool real)
         CHECK(failure.generate(runtime.endpoint(), runtime.apiKey(), longInput, true, 256));
         wait([&]() { return !failure.busy(); });
         CHECK(status == "failed");
+        status.clear();
+        QVariantList longHistory{
+            QVariantMap{{"role", "system"}, {"content", "keep system instructions"}},
+            QVariantMap{{"role", "user"}, {"content", QString(1000, 'x')}},
+            QVariantMap{{"role", "assistant"}, {"content", QString(1000, 'y')}},
+            QVariantMap{{"role", "user"}, {"content", "current question"}}
+        };
+        CHECK(failure.generate(runtime.endpoint(), runtime.apiKey(), longHistory, true, 256));
+        wait([&]() { return !failure.busy(); });
+        CHECK(status == "complete");
     } else CHECK(hub.cancelGeneration(second));
     CHECK(chat(hub, second).value("messages").toList().last().toMap().value("status") == "cancelled");
     CHECK(hub.stopModel(id));
@@ -238,6 +260,12 @@ int main(int argc, char **argv)
         if (!runtime.start("parent-death", app.arguments().value(3))) return 4;
         return app.exec();
     }
+    QTemporaryDir settingsDirectory;
+    if (!settingsDirectory.isValid()) return 2;
+    QCoreApplication::setOrganizationName(QStringLiteral("AuroraAIHubTests"));
+    QCoreApplication::setApplicationName(QStringLiteral("local-chat-check"));
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDirectory.path());
     int failures = 0;
     auto run = [&](const char *name, const std::function<void()> &test) {
         try { test(); qInfo() << "PASS" << name; }

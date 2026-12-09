@@ -52,11 +52,15 @@ Item {
         id: messages
         anchors { top: parent.top; left: parent.left; right: parent.right; bottom: composer.top }
         clip: true
-        spacing: Theme.paddingSmall
+        spacing: Style.AppStyle.paddingSmall
         model: messageModel
+        footer: Item {
+            width: messages.width
+            height: Style.AppStyle.itemSizeMedium
+        }
         header: Column {
             width: messages.width
-            spacing: Theme.paddingSmall
+            spacing: Style.AppStyle.paddingSmall
             Shared.ScreenHeader {
                 title: view.validChat ? view.chat.title : qsTr("Чат недоступен")
                 subtitle: view.currentModel ? view.currentModel.name + (view.hub.isMock ? qsTr(" · демо") : "") : ""
@@ -74,21 +78,22 @@ Item {
 
             Rectangle {
                 id: bubble
-                x: Theme.horizontalPageMargin + (model.role === "user" ? Theme.paddingLarge : 0)
-                width: parent.width - 2 * Theme.horizontalPageMargin - Theme.paddingLarge
-                height: bubbleContent.height + 2 * Theme.paddingMedium
-                radius: Theme.paddingLarge
+                x: Style.AppStyle.horizontalPageMargin + (model.role === "user" ? Style.AppStyle.paddingLarge : 0)
+                width: parent.width - 2 * Style.AppStyle.horizontalPageMargin - Style.AppStyle.paddingLarge
+                height: bubbleContent.height + 2 * Style.AppStyle.paddingMedium
+                radius: Style.AppStyle.paddingLarge
                 color: model.role === "user" ? Style.AppStyle.accent : Style.AppStyle.surface
 
                 Column {
                     id: bubbleContent
-                    x: Theme.paddingMedium
-                    y: Theme.paddingMedium
-                    width: parent.width - 2 * Theme.paddingMedium
-                    spacing: Theme.paddingSmall
+                    x: Style.AppStyle.paddingMedium
+                    y: Style.AppStyle.paddingMedium
+                    width: parent.width - 2 * Style.AppStyle.paddingMedium
+                    spacing: Style.AppStyle.paddingSmall
                     Label {
-                        text: model.role === "user" ? qsTr("Вы") : view.hub.isMock ? qsTr("Помощник · демо") : qsTr("Помощник")
-                        font.pixelSize: Theme.fontSizeExtraSmall
+                        text: model.role === "user" ? qsTr("Вы")
+                              : view.hub.isMock ? qsTr("Помощник · демо") : qsTr("Помощник")
+                        font.pixelSize: Style.AppStyle.fontSizeExtraSmall
                         font.bold: true
                         color: model.role === "user" ? Style.AppStyle.accentText : Style.AppStyle.accent
                     }
@@ -98,6 +103,7 @@ Item {
                               ? qsTr("Подготовка ответа…") : qsTr("Ответ не получен")
                         textFormat: Text.PlainText
                         wrapMode: Text.WordWrap
+                        font.pixelSize: Style.AppStyle.fontSizeSmall
                         color: model.role === "user" ? Style.AppStyle.accentText : Style.AppStyle.text
                     }
                     Label {
@@ -106,7 +112,7 @@ Item {
                         text: model.status === "failed" ? qsTr("Не удалось ответить. Отправьте сообщение ещё раз.")
                                                        : qsTr("Ответ остановлен")
                         wrapMode: Text.WordWrap
-                        font.pixelSize: Theme.fontSizeExtraSmall
+                        font.pixelSize: Style.AppStyle.fontSizeExtraSmall
                         color: Style.AppStyle.secondary
                     }
                 }
@@ -121,7 +127,7 @@ Item {
             left: parent.left
             right: parent.right
             bottom: parent.bottom
-            margins: Theme.paddingSmall
+            margins: Style.AppStyle.paddingSmall
         }
         hub: view.hub
         modelId: view.modelId

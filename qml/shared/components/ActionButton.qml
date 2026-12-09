@@ -10,8 +10,9 @@ BackgroundItem {
     readonly property color fill: destructive ? Style.AppStyle.negativeSoft
                                   : secondary ? Style.AppStyle.raised : Style.AppStyle.accent
 
-    implicitWidth: caption.implicitWidth + 2 * Theme.paddingMedium
-    implicitHeight: Math.max(Theme.itemSizeExtraSmall, caption.implicitHeight + 2 * Theme.paddingSmall)
+    implicitWidth: caption.implicitWidth + 2 * Style.AppStyle.paddingMedium
+    implicitHeight: Math.max(Style.AppStyle.itemSizeExtraSmall,
+                             caption.implicitHeight + 2 * Style.AppStyle.paddingSmall)
     width: parent ? parent.width : implicitWidth
     height: implicitHeight
     opacity: enabled ? 1 : 0.45
@@ -26,12 +27,12 @@ BackgroundItem {
     Label {
         id: caption
         anchors.centerIn: parent
-        width: parent.width - 2 * Theme.paddingMedium
+        width: parent.width - 2 * Style.AppStyle.paddingMedium
         horizontalAlignment: Text.AlignHCenter
         text: control.text
         textFormat: Text.PlainText
         wrapMode: Text.WordWrap
-        font.pixelSize: Theme.fontSizeSmall
+        font.pixelSize: Style.AppStyle.fontSizeSmall
         font.bold: true
         color: control.destructive ? Style.AppStyle.negative
                : control.secondary ? Style.AppStyle.text : Style.AppStyle.accentText
