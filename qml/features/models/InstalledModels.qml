@@ -1,4 +1,5 @@
 import QtQuick 2.0
+import "../../shared/style" as Style
 import Sailfish.Silica 1.0
 import "../../shared/components" as Shared
 
@@ -11,11 +12,11 @@ Column {
     signal openCatalog()
 
     width: parent.width
-    spacing: Theme.paddingMedium
+    spacing: Style.AppStyle.paddingMedium
 
     Shared.SearchBox {
-        x: Theme.horizontalPageMargin
-        width: parent.width - 2 * Theme.horizontalPageMargin
+        x: Style.AppStyle.horizontalPageMargin
+        width: parent.width - 2 * Style.AppStyle.horizontalPageMargin
         placeholderText: qsTr("Найти среди моих моделей")
         onTextChanged: view.query = text
     }
@@ -35,7 +36,7 @@ Column {
     Shared.ActionButton {
         visible: view.hub.isMock && view.entries.length === 0 && !view.query.length
         anchors.horizontalCenter: parent.horizontalCenter
-        width: parent.width - 2 * Theme.horizontalPageMargin
+        width: parent.width - 2 * Style.AppStyle.horizontalPageMargin
         text: qsTr("Открыть каталог")
         onClicked: view.openCatalog()
     }

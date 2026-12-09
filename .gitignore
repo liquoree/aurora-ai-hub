@@ -46,3 +46,11 @@ Thumbs.db
 # qml compilation cache
 *.qmlc
 *.jsc
+
+# llama server
+/llama-runtime/src/aurora_llama-build/
+/llama-runtime/src/archive.tar
+/llama-runtime/src/aurora_llama/models/ggml-vocab-*.gguf
+/llama-server
+/llama-server-packaged
+/ru.auroraaihub.aurora_ai_hub

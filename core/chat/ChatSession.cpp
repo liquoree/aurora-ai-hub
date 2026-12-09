@@ -2,10 +2,19 @@
 #include "ChatStore.h"
 #include "../models/ModelManager.h"
 #include "../runtime/RuntimeManager.h"
+#include <QSettings>
 
 ChatSession::ChatSession(ModelManager *models, RuntimeManager *runtime, ChatStore *store, QObject *parent)
     : QObject(parent), m_models(models), m_runtime(runtime), m_store(store)
 {
+    const QString defaultPrompt = QStringLiteral(
+        "Ты — локальный помощник в Aurora AI Hub. Отвечай на языке пользователя. "
+        "Сначала дай прямой ответ, обычно в 1–4 предложениях. Не показывай внутренние рассуждения "
+        "и не повторяй вопрос. Не выдумывай факты: если не уверен, скажи об этом или задай уточняющий вопрос. "
+        "Перечисляй шаги или приводи код только когда это помогает ответу.");
+    QSettings settings;
+    m_systemPrompt = settings.value(QStringLiteral("chat/systemPrompt"), defaultPrompt).toString();
+
     m_render.setInterval(40);
     m_render.setSingleShot(true);
     m_checkpoint.setInterval(500);
@@ -195,7 +204,7 @@ bool ChatSession::sendMessage(const QString &chatId, const QString &text)
     if (!activeModelId().isEmpty() && activeModelId() != id)
         return fail(tr("Остановите другую модель перед отправкой сообщения."));
     m_error.clear();
-    m_text = QStringLiteral("");
+    m_text.clear();
     m_drafts.remove(chatId);
     m_messageId = m_store->beginReply(chatId, input);
     if (m_messageId.isEmpty()) return fail(m_store->errorText());
@@ -206,13 +215,28 @@ bool ChatSession::sendMessage(const QString &chatId, const QString &text)
     return true;
 }
 
+bool ChatSession::saveSystemPrompt(const QString &prompt)
+{
+    if (prompt.size() > 4000) return fail(tr("Системный промпт слишком длинный (не более 4000 символов)."));
+    const QString value = prompt.trimmed();
+    QSettings settings;
+    settings.setValue(QStringLiteral("chat/systemPrompt"), value);
+    settings.sync();
+    if (settings.status() != QSettings::NoError) return fail(tr("Не удалось сохранить системный промпт."));
+    m_systemPrompt = value;
+    m_error.clear();
+    emit changed();
+    return true;
+}
+
 void ChatSession::beginGeneration()
 {
     if (m_client.busy() || m_generating.isEmpty()) return;
     const QString id = m_store->chat(m_generating).value(QStringLiteral("modelId")).toString();
     if (activeModelId() != id) return;
-    if (!m_client.generate(m_runtime->endpoint(), m_runtime->apiKey(), m_store->context(m_generating),
-                           m_runtime->hasChatTemplate(), m_runtime->contextSize())) {
+    if (!m_client.generate(m_runtime->endpoint(), m_runtime->apiKey(), contextMessages(m_generating),
+                           m_runtime->hasChatTemplate(), m_runtime->contextSize(),
+                           0, 0.7)) {
         finishReply(QStringLiteral("failed"), tr("Не удалось начать генерацию."));
         return;
     }
@@ -258,5 +282,9 @@ bool ChatSession::removeModel(const QString &id)
 
 QVariantList ChatSession::contextMessages(const QString &id) const
 {
-    return m_store->context(id);
+    QVariantList messages = m_store->context(id);
+    if (!m_systemPrompt.trimmed().isEmpty())
+        messages.prepend(QVariantMap{{QStringLiteral("role"), QStringLiteral("system")},
+                                     {QStringLiteral("content"), m_systemPrompt}});
+    return messages;
 }

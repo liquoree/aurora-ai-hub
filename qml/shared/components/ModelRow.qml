@@ -8,9 +8,9 @@ BackgroundItem {
     property bool catalogEntry: false
     signal selected(string modelId)
 
-    x: Theme.horizontalPageMargin
-    width: parent.width - 2 * Theme.horizontalPageMargin
-    height: details.height + 2 * Theme.paddingMedium
+    x: Style.AppStyle.horizontalPageMargin
+    width: parent.width - 2 * Style.AppStyle.horizontalPageMargin
+    height: details.height + 2 * Style.AppStyle.paddingMedium
     Accessible.name: itemData.name
     onClicked: selected(itemData.id)
 
@@ -21,36 +21,36 @@ BackgroundItem {
     }
     Column {
         id: details
-        x: Theme.paddingMedium
-        y: Theme.paddingMedium
-        width: parent.width - 2 * Theme.paddingMedium
-        spacing: Theme.paddingSmall
+        x: Style.AppStyle.paddingMedium
+        y: Style.AppStyle.paddingMedium
+        width: parent.width - 2 * Style.AppStyle.paddingMedium
+        spacing: Style.AppStyle.paddingSmall
 
         Row {
             width: parent.width
-            spacing: Theme.paddingMedium
+            spacing: Style.AppStyle.paddingMedium
             Rectangle {
-                width: Theme.itemSizeExtraSmall
+                width: Style.AppStyle.itemSizeExtraSmall
                 height: width
-                radius: Theme.paddingMedium
+                radius: Style.AppStyle.paddingMedium
                 color: Style.AppStyle.modelTint(row.itemData.id)
                 Label {
                     anchors.centerIn: parent
                     text: "AI"
                     font.bold: true
-                    font.pixelSize: Theme.fontSizeSmall
+                    font.pixelSize: Style.AppStyle.fontSizeSmall
                     color: Style.AppStyle.tintText
                 }
             }
             Column {
-                width: parent.width - Theme.itemSizeExtraSmall - Theme.paddingMedium
-                spacing: Theme.paddingSmall
+                width: parent.width - Style.AppStyle.itemSizeExtraSmall - Style.AppStyle.paddingMedium
+                spacing: Style.AppStyle.paddingSmall
                 Label {
                     width: parent.width
                     text: row.itemData.name + (row.itemData.pinned ? "  ★" : "")
                     textFormat: Text.PlainText
                     font.bold: true
-                    font.pixelSize: Theme.fontSizeSmall
+                    font.pixelSize: Style.AppStyle.fontSizeSmall
                     wrapMode: Text.WordWrap
                     color: Style.AppStyle.text
                 }
@@ -58,7 +58,7 @@ BackgroundItem {
                     width: parent.width
                     text: row.itemData.imported ? "GGUF v" + row.itemData.ggufVersion + " · " + row.itemData.size
                                                : row.itemData.parameters + qsTr(" параметров · ") + row.itemData.size
-                    font.pixelSize: Theme.fontSizeExtraSmall
+                    font.pixelSize: Style.AppStyle.fontSizeExtraSmall
                     wrapMode: Text.WordWrap
                     color: Style.AppStyle.secondary
                 }
@@ -69,7 +69,7 @@ BackgroundItem {
             text: row.itemData.purpose
             textFormat: Text.PlainText
             wrapMode: Text.WordWrap
-            font.pixelSize: Theme.fontSizeSmall
+            font.pixelSize: Style.AppStyle.fontSizeSmall
             color: Style.AppStyle.secondary
         }
         StatusPill {

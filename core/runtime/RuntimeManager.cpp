@@ -4,6 +4,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkReply>
+#include <QThread>
 #include <QTcpServer>
 #include <QUuid>
 #ifdef Q_OS_LINUX
@@ -105,8 +106,10 @@ bool RuntimeManager::start(const QString &id, const QString &path)
     environment.insert(QStringLiteral("LLAMA_API_KEY"), QString::fromLatin1(m_key));
     m_process.setProcessEnvironment(environment);
     m_process.setProgram(m_binary);
+    const int inferenceThreads = qBound(1, QThread::idealThreadCount(), 4);
     m_process.setArguments({QStringLiteral("-m"), path, QStringLiteral("-c"), QString::number(contextSize()),
-                           QStringLiteral("-t"), QStringLiteral("2"), QStringLiteral("-ngl"), QStringLiteral("0"),
+                           QStringLiteral("-t"), QString::number(inferenceThreads),
+                           QStringLiteral("-ngl"), QStringLiteral("0"),
                            QStringLiteral("-b"), QStringLiteral("128"), QStringLiteral("-ub"), QStringLiteral("128"),
                            QStringLiteral("--parallel"), QStringLiteral("1"), QStringLiteral("--host"),
                            QStringLiteral("127.0.0.1"), QStringLiteral("--port"), QString::number(port)});

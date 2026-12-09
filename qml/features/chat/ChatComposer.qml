@@ -16,7 +16,7 @@ Column {
     property bool otherGenerating: hub && hub.generatingChatId.length > 0 && !generating
     signal messageSent()
 
-    spacing: Theme.paddingSmall
+    spacing: Style.AppStyle.paddingSmall
 
     Shared.Notice {
         visible: text.length > 0
@@ -40,23 +40,24 @@ Column {
     Rectangle {
         id: editorFrame
         width: parent.width
-        height: Math.max(input.height, sendButton.height) + 2 * Theme.paddingSmall
-        radius: Theme.paddingMedium
+        height: Math.max(input.height, sendButton.height) + 2 * Style.AppStyle.paddingSmall
+        radius: Style.AppStyle.paddingMedium
         color: Style.AppStyle.surface
         border.color: Style.AppStyle.border
 
         TextArea {
             id: input
-            x: Theme.paddingSmall
-            y: Theme.paddingSmall
-            width: parent.width - 2 * Theme.paddingSmall
-            height: Math.min(implicitHeight, Math.max(Theme.itemSizeExtraSmall, composer.availableHeight * 0.22))
+            x: Style.AppStyle.paddingSmall
+            y: Style.AppStyle.paddingSmall
+            width: parent.width - 2 * Style.AppStyle.paddingSmall
+            height: Math.min(implicitHeight, Math.max(Style.AppStyle.itemSizeExtraSmall,
+                                                       composer.availableHeight * 0.22))
             enabled: composer.validChat
             placeholderText: qsTr("Сообщение")
             labelVisible: false
             background: null
-            textMargin: Theme.paddingSmall
-            font.pixelSize: Theme.fontSizeSmall
+            textMargin: Style.AppStyle.paddingSmall
+            font.pixelSize: Style.AppStyle.fontSizeSmall
             color: Style.AppStyle.text
             placeholderColor: Style.AppStyle.secondary
             cursorColor: Style.AppStyle.accent

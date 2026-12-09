@@ -14,7 +14,8 @@ AiClient::AiClient(QObject *parent) : QObject(parent)
 }
 
 bool AiClient::generate(const QUrl &endpoint, const QByteArray &key, const QVariantList &messages,
-                        bool chatTemplate, int contextSize)
+                        bool chatTemplate, int contextSize, int maxPredictionTokens,
+                        double temperature)
 {
     if (m_busy || messages.isEmpty()) return false;
     m_endpoint = endpoint;
@@ -22,7 +23,10 @@ bool AiClient::generate(const QUrl &endpoint, const QByteArray &key, const QVari
     m_messages = messages;
     m_template = chatTemplate;
     m_context = contextSize;
-    m_predict = qBound(8, contextSize / 4, 128);
+    const int defaultPredictionLimit = qBound(8, contextSize / 4, 128);
+    m_predict = maxPredictionTokens > 0
+            ? qBound(8, maxPredictionTokens, defaultPredictionLimit) : defaultPredictionLimit;
+    m_temperature = qBound(0.0, temperature, 2.0);
     m_busy = true;
     m_stopped = false;
     m_characters = 0;
@@ -94,7 +98,14 @@ void AiClient::tokenize(const QString &prompt)
         }
         const QJsonArray tokens = result.value(QStringLiteral("tokens")).toArray();
         if (tokens.size() > m_context - m_predict - 8) {
-            if (m_messages.size() > 2) { m_messages.removeFirst(); m_messages.removeFirst(); prepare(); }
+            const int firstTurn = !m_messages.isEmpty()
+                    && m_messages.first().toMap().value(QStringLiteral("role")).toString() == QStringLiteral("system")
+                    ? 1 : 0;
+            if (m_messages.size() - firstTurn > 2) {
+                m_messages.removeAt(firstTurn);
+                m_messages.removeAt(firstTurn);
+                prepare();
+            }
             else complete(QStringLiteral("failed"),
                           tr("Сообщение слишком длинное для контекста модели. Сократите текст."));
             return;
@@ -103,7 +114,7 @@ void AiClient::tokenize(const QString &prompt)
         request.insert(QStringLiteral("prompt"), tokens);
         request.insert(QStringLiteral("stream"), true);
         request.insert(QStringLiteral("n_predict"), m_predict);
-        request.insert(QStringLiteral("temperature"), 0.7);
+        request.insert(QStringLiteral("temperature"), m_temperature);
         request.insert(QStringLiteral("cache_prompt"), true);
         stream(request);
     });

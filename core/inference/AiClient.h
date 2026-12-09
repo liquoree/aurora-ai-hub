@@ -18,7 +18,8 @@ public:
     explicit AiClient(QObject *parent = nullptr);
     bool busy() const { return m_busy; }
     bool generate(const QUrl &endpoint, const QByteArray &key, const QVariantList &messages,
-                  bool chatTemplate, int contextSize);
+                  bool chatTemplate, int contextSize, int maxPredictionTokens = 0,
+                  double temperature = 0.7);
     void cancel();
     void interrupt(const QString &error) { complete(QStringLiteral("failed"), error); }
 signals:
@@ -36,6 +37,7 @@ private:
     QVariantList m_messages;
     bool m_busy = false, m_template = false, m_stopped = false;
     int m_context = 2048, m_predict = 128, m_characters = 0;
+    double m_temperature = 0.7;
     QPointer<QNetworkReply> m_reply;
     QNetworkAccessManager m_network;
     QTimer m_timeout;

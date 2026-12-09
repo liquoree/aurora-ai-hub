@@ -10,5 +10,3 @@ Name[ru]=Аврора ИИ Hub
 Permissions=Documents;Downloads;Internet
 OrganizationName=ru.auroraaihub
 ApplicationName=aurora_ai_hub
-ExecDBus=/usr/bin/ru.auroraaihub.aurora_ai_hub
-ExportDBusInterfaces=ru.auroraaihub.aurora_ai_hub

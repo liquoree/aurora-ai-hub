@@ -6,7 +6,7 @@ Rectangle {
     id: box
     property alias text: input.text
     property alias placeholderText: input.placeholderText
-    height: Theme.itemSizeSmall
+    height: Style.AppStyle.itemSizeSmall
     radius: height / 2
     color: Style.AppStyle.surface
     border.color: input.activeFocus ? Style.AppStyle.accent : Style.AppStyle.border
@@ -17,7 +17,7 @@ Rectangle {
         height: parent.height
         color: Style.AppStyle.text
         placeholderColor: Style.AppStyle.secondary
-        font.pixelSize: Theme.fontSizeSmall
+        font.pixelSize: Style.AppStyle.fontSizeSmall
         leftItem: Icon {
             source: "image://theme/icon-m-search"
             width: Theme.iconSizeSmall

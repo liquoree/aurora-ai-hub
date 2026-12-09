@@ -28,7 +28,7 @@ Shared.AppPage {
 
     SilicaFlickable {
         anchors.fill: parent
-        contentHeight: content.height + Theme.paddingMedium
+        contentHeight: content.y + content.height + Style.AppStyle.paddingMedium
 
         PullDownMenu {
             MenuItem {
@@ -39,15 +39,18 @@ Shared.AppPage {
             MenuItem {
                 visible: page.currentModel && page.currentModel.installed
                 text: qsTr("Удалить модель и её чаты")
-                onClicked: removeRemorse.execute(page.hub.isMock ? qsTr("Удаление демо-модели и её чатов") : qsTr("Удаление импортированной модели"), function() {
+                onClicked: removeRemorse.execute(
+                    page.hub.isMock ? qsTr("Удаление демо-модели и её чатов")
+                                    : qsTr("Удаление импортированной модели"), function() {
                     if (page.hub.removeModel(page.modelId)) pageStack.pop();
                 })
             }
         }
         Column {
             id: content
+            y: Style.AppStyle.paddingSmall
             width: parent.width
-            spacing: Theme.paddingMedium
+            spacing: Style.AppStyle.paddingMedium
 
             Shared.ScreenHeader {
                 title: qsTr("О модели")
@@ -57,9 +60,9 @@ Shared.AppPage {
             Shared.Surface {
                 id: hero
                 visible: page.currentModel !== null
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * Theme.horizontalPageMargin
-                height: heroContent.height + 2 * Theme.paddingMedium
+                x: Style.AppStyle.horizontalPageMargin
+                width: parent.width - 2 * Style.AppStyle.horizontalPageMargin
+                height: heroContent.height + 2 * Style.AppStyle.paddingMedium
                 gradient: Gradient {
                     GradientStop { position: 0; color: Style.AppStyle.heroTop }
                     GradientStop { position: 1; color: Style.AppStyle.heroBottom }
@@ -67,36 +70,36 @@ Shared.AppPage {
 
                 Column {
                     id: heroContent
-                    x: Theme.paddingMedium
-                    y: Theme.paddingMedium
-                    width: parent.width - 2 * Theme.paddingMedium
-                    spacing: Theme.paddingMedium
+                    x: Style.AppStyle.paddingMedium
+                    y: Style.AppStyle.paddingMedium
+                    width: parent.width - 2 * Style.AppStyle.paddingMedium
+                    spacing: Style.AppStyle.paddingMedium
 
                     Row {
                         width: parent.width
-                        spacing: Theme.paddingMedium
+                        spacing: Style.AppStyle.paddingMedium
                         Rectangle {
-                            width: Theme.itemSizeSmall
+                            width: Style.AppStyle.itemSizeSmall
                             height: width
-                            radius: Theme.paddingMedium
+                            radius: Style.AppStyle.paddingMedium
                             color: Style.AppStyle.modelTint(page.modelId)
                             Label {
                                 anchors.centerIn: parent
                                 text: "AI"
                                 font.bold: true
-                                font.pixelSize: Theme.fontSizeMedium
+                                font.pixelSize: Style.AppStyle.fontSizeMedium
                                 color: Style.AppStyle.tintText
                             }
                         }
                         Column {
-                            width: parent.width - Theme.itemSizeSmall - Theme.paddingMedium
-                            spacing: Theme.paddingSmall
+                            width: parent.width - Style.AppStyle.itemSizeSmall - Style.AppStyle.paddingMedium
+                            spacing: Style.AppStyle.paddingSmall
                             Label {
                                 width: parent.width
                                 text: page.currentModel ? page.currentModel.name : ""
                                 textFormat: Text.PlainText
                                 wrapMode: Text.WordWrap
-                                font.pixelSize: Theme.fontSizeMedium
+                                font.pixelSize: Style.AppStyle.fontSizeMedium
                                 font.bold: true
                                 color: Style.AppStyle.text
                             }
@@ -104,7 +107,7 @@ Shared.AppPage {
                                 width: parent.width
                                 text: page.currentModel ? page.currentModel.purpose : ""
                                 wrapMode: Text.WordWrap
-                                font.pixelSize: Theme.fontSizeSmall
+                                font.pixelSize: Style.AppStyle.fontSizeSmall
                                 color: Style.AppStyle.secondary
                             }
                         }
@@ -141,7 +144,7 @@ Shared.AppPage {
                         width: parent.width
                         text: qsTr("Модель можно запустить без создания чата.")
                         wrapMode: Text.WordWrap
-                        font.pixelSize: Theme.fontSizeExtraSmall
+                        font.pixelSize: Style.AppStyle.fontSizeExtraSmall
                         color: Style.AppStyle.secondary
                     }
                     ProgressBar {
@@ -158,7 +161,7 @@ Shared.AppPage {
                         width: parent.width
                         text: page.currentModel ? page.currentModel.error : ""
                         wrapMode: Text.WordWrap
-                        font.pixelSize: Theme.fontSizeSmall
+                        font.pixelSize: Style.AppStyle.fontSizeSmall
                         color: Style.AppStyle.negative
                     }
                 }
@@ -166,9 +169,9 @@ Shared.AppPage {
             Row {
                 id: metrics
                 visible: page.currentModel !== null
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * Theme.horizontalPageMargin
-                spacing: Theme.paddingSmall
+                x: Style.AppStyle.horizontalPageMargin
+                width: parent.width - 2 * Style.AppStyle.horizontalPageMargin
+                spacing: Style.AppStyle.paddingSmall
                 property real tileHeight: Math.max(parametersMetric.naturalHeight,
                                                    diskMetric.naturalHeight, ramMetric.naturalHeight)
                 Shared.MetricTile {
@@ -203,7 +206,8 @@ Shared.AppPage {
             }
             Shared.Notice {
                 visible: page.currentModel && page.currentModel.plainCompletion === true
-                text: qsTr("У модели нет шаблона диалога: она продолжает введённый текст. Для общения выберите чат-модель.")
+                text: qsTr("У модели нет шаблона диалога: она продолжает введённый текст. ")
+                      + qsTr("Для общения выберите чат-модель.")
             }
             Shared.Notice {
                 visible: !page.hub.isMock && page.currentModel !== null
@@ -212,16 +216,17 @@ Shared.AppPage {
             Column {
                 visible: page.currentModel && page.currentModel.installed
                 width: parent.width
-                spacing: Theme.paddingMedium
+                spacing: Style.AppStyle.paddingMedium
 
                 Row {
-                    x: Theme.horizontalPageMargin
-                    width: parent.width - 2 * Theme.horizontalPageMargin
-                    spacing: Theme.paddingMedium
+                    x: Style.AppStyle.horizontalPageMargin
+                    width: parent.width - 2 * Style.AppStyle.horizontalPageMargin
+                    spacing: Style.AppStyle.paddingMedium
                     Label {
                         width: (parent.width - parent.spacing) / 2
                         anchors.verticalCenter: parent.verticalCenter
                         text: qsTr("Ваши чаты")
+                        font.pixelSize: Style.AppStyle.fontSizeMedium
                         font.bold: true
                         color: Style.AppStyle.text
                     }
@@ -236,17 +241,17 @@ Shared.AppPage {
                 }
                 Shared.Surface {
                     visible: page.chats.length === 0
-                    x: Theme.horizontalPageMargin
-                    width: parent.width - 2 * Theme.horizontalPageMargin
-                    height: emptyText.height + 2 * Theme.paddingMedium
+                    x: Style.AppStyle.horizontalPageMargin
+                    width: parent.width - 2 * Style.AppStyle.horizontalPageMargin
+                    height: emptyText.height + 2 * Style.AppStyle.paddingMedium
                     Label {
                         id: emptyText
-                        x: Theme.paddingMedium
-                        y: Theme.paddingMedium
-                        width: parent.width - 2 * Theme.paddingMedium
+                        x: Style.AppStyle.paddingMedium
+                        y: Style.AppStyle.paddingMedium
+                        width: parent.width - 2 * Style.AppStyle.paddingMedium
                         text: qsTr("Начните новый диалог.\nКаждый чат хранит свою историю.")
                         wrapMode: Text.WordWrap
-                        font.pixelSize: Theme.fontSizeSmall
+                        font.pixelSize: Style.AppStyle.fontSizeSmall
                         color: Style.AppStyle.secondary
                     }
                 }
@@ -254,9 +259,9 @@ Shared.AppPage {
                     model: page.chats
                     delegate: BackgroundItem {
                         id: chatRow
-                        x: Theme.horizontalPageMargin
-                        width: parent.width - 2 * Theme.horizontalPageMargin
-                        height: chatDetails.height + 2 * Theme.paddingMedium
+                        x: Style.AppStyle.horizontalPageMargin
+                        width: parent.width - 2 * Style.AppStyle.horizontalPageMargin
+                        height: chatDetails.height + 2 * Style.AppStyle.paddingMedium
                         onClicked: page.openChat(modelData.id)
 
                         Shared.Surface {
@@ -265,15 +270,18 @@ Shared.AppPage {
                         }
                         Column {
                             id: chatDetails
-                            x: Theme.paddingMedium
-                            y: Theme.paddingMedium
-                            width: parent.width - 2 * Theme.paddingMedium
-                            spacing: Theme.paddingSmall
+                            x: Style.AppStyle.paddingMedium
+                            y: Style.AppStyle.paddingMedium
+                            width: parent.width - 2 * Style.AppStyle.paddingMedium
+                            spacing: Style.AppStyle.paddingSmall
                             Label {
                                 width: parent.width
                                 text: modelData.title
                                 textFormat: Text.PlainText
+                                wrapMode: Text.NoWrap
+                                maximumLineCount: 1
                                 truncationMode: TruncationMode.Fade
+                                font.pixelSize: Style.AppStyle.fontSizeSmall
                                 font.bold: true
                                 color: Style.AppStyle.text
                             }
@@ -283,14 +291,16 @@ Shared.AppPage {
                                       ? modelData.messages[modelData.messages.length - 1].text
                                       : qsTr("Новый диалог")
                                 textFormat: Text.PlainText
+                                wrapMode: Text.WordWrap
+                                maximumLineCount: 2
                                 truncationMode: TruncationMode.Fade
                                 color: Style.AppStyle.secondary
-                                font.pixelSize: Theme.fontSizeSmall
+                                font.pixelSize: Style.AppStyle.fontSizeSmall
                             }
                             Label {
                                 text: Qt.formatDateTime(new Date(modelData.updatedAt), "dd.MM · hh:mm")
                                 color: Style.AppStyle.secondary
-                                font.pixelSize: Theme.fontSizeExtraSmall
+                                font.pixelSize: Style.AppStyle.fontSizeExtraSmall
                             }
                         }
                     }

@@ -63,8 +63,9 @@ translations/                 каталоги Qt Linguist
 | Диалог, сообщения, автопрокрутка | `qml/features/chat/ChatView.qml` |
 | Поле ввода и отправка/остановка | `qml/features/chat/ChatComposer.qml` |
 | Настройки | `qml/features/settings/SettingsPage.qml` |
+| Системный промпт и включение в контекст | `core/chat/ChatSession.*` |
 | Общие карточки, кнопки, статусы | `qml/shared/components/` |
-| Цвета обеих тем | `qml/shared/style/AppStyle.qml` |
+| Цвета и размеры интерфейса | `qml/shared/style/AppStyle.qml` |
 | Тестовые модели и переходы состояния | `qml/mocks/MockState.js` |
 | Импорт, SHA-256, постоянный список | `core/models/ModelManager.h`, `ModelManager.cpp` |
 | Runtime, HTTP, история и контекст | [LOCAL_CHAT](LOCAL_CHAT.md) |
@@ -96,16 +97,15 @@ RuntimeManager управляет отдельным процессом. AiClien
 Сервисы создаются в main.cpp; страницы получают один адаптер и не выполняют системный ввод/вывод.
 История принадлежит приложению, модель чата не меняется. Подробнее — [LOCAL_CHAT](LOCAL_CHAT.md).
 
-## Будущие сервисы — пока без папок-заготовок
+## Интеграции и следующие расширения
 
 | Путь при появлении реализации | Назначение и владелец |
 | --- | --- |
-| `core/integrations/dbus/` | Прототип D-Bus адаптера `ChatApi`; контракт и ограничения в [IPC_API](IPC_API.md) |
-| `examples/smart-notes/` | Отдельный QML потребитель `Summarize`; пакетируется отдельным executable |
-| `sdk/qt/` | Qt-клиент публичного API после проверки контракта и Sailjail |
+| Внешний API для приложений | Будущее расширение; транспорт, контракт и разрешения будут спроектированы отдельно |
 
-Прежняя standalone-проверка движка сохранена в `core/runtime/README.md`; ветка Issue #9 уже объединена.
-Текущая интеграция использует тот же закреплённый upstream, а её контракт описан в LOCAL_CHAT.
+Прототип D-Bus `summarize` и отдельное приложение AI-Заметки удалены 2026-12-10.
+В текущей сборке нет внешнего API. Прежняя standalone-проверка движка сохранена в
+`core/runtime/README.md`; контракт локального чата описан в [LOCAL_CHAT](LOCAL_CHAT.md).
 
 ## Сборка и обслуживание
 

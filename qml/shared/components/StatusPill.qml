@@ -6,8 +6,8 @@ Rectangle {
     id: pill
     property string text
     property string tone: "neutral"
-    implicitWidth: caption.implicitWidth + 2 * Theme.paddingMedium
-    implicitHeight: caption.implicitHeight + 2 * Theme.paddingSmall
+    implicitWidth: caption.implicitWidth + 2 * Style.AppStyle.paddingMedium
+    implicitHeight: caption.implicitHeight + 2 * Style.AppStyle.paddingSmall
     width: implicitWidth
     height: implicitHeight
     radius: height / 2
@@ -19,7 +19,7 @@ Rectangle {
         anchors.centerIn: parent
         text: pill.text
         textFormat: Text.PlainText
-        font.pixelSize: Theme.fontSizeExtraSmall
+        font.pixelSize: Style.AppStyle.fontSizeExtraSmall
         color: pill.tone === "positive" ? Style.AppStyle.positive
                : pill.tone === "negative" ? Style.AppStyle.negative : Style.AppStyle.secondary
     }

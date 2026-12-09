@@ -1,0 +1,2 @@
+/usr
+/c/Users/liquoree/aurora-ai-hub/ru.auroraaihub.aurora_ai_hub:bin

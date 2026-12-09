@@ -4,7 +4,6 @@
 #include "../core/runtime/RuntimeManager.h"
 #include "../core/chat/ChatStore.h"
 #include "../core/chat/ChatSession.h"
-#include "../core/integrations/dbus/ChatApi.h"
 
 int main(int argc, char *argv[])
 {
@@ -17,11 +16,6 @@ int main(int argc, char *argv[])
     ChatStore chatStore(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
                         + QStringLiteral("/chats.sqlite"));
     ChatSession chatSession(&modelManager, &runtime, &chatStore);
-    ChatApi chatApi(&chatSession, &chatStore);
-    if (!chatApi.registerOnBus()) {
-        qWarning() << "Failed to register Aurora AI Hub D-Bus API:"
-                   << QDBusConnection::sessionBus().lastError().message();
-    }
     QObject::connect(application.data(), &QGuiApplication::applicationStateChanged, &chatSession,
                      [&chatSession](Qt::ApplicationState state) {
         if (state != Qt::ApplicationActive) chatSession.flushDrafts();

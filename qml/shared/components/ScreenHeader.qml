@@ -12,37 +12,38 @@ Item {
     signal settingsRequested()
 
     width: parent.width
-    height: Math.max(labels.height, Theme.itemSizeSmall) + 2 * Theme.paddingSmall
+    height: Math.max(labels.height, Style.AppStyle.itemSizeSmall) + 2 * Style.AppStyle.paddingSmall
 
     BackgroundItem {
         id: back
         visible: header.backVisible
-        x: Theme.paddingSmall
-        y: Theme.paddingSmall
-        width: Theme.itemSizeSmall
-        height: Theme.itemSizeSmall
+        x: Style.AppStyle.paddingSmall
+        y: labels.y + (titleLabel.height - height) / 2
+        width: Style.AppStyle.itemSizeSmall
+        height: Style.AppStyle.itemSizeSmall
         Accessible.name: qsTr("Назад")
         onClicked: header.backRequested()
         Label {
             anchors.centerIn: parent
             text: "‹"
-            font.pixelSize: Theme.fontSizeExtraLarge
+            font.pixelSize: Style.AppStyle.fontSizeExtraLarge + Style.AppStyle.fontSizeExtraSmall
             color: Style.AppStyle.text
         }
     }
     Column {
         id: labels
-        x: header.backVisible ? back.x + back.width : Theme.horizontalPageMargin
-        y: Theme.paddingSmall
-        width: parent.width - x - Theme.horizontalPageMargin
-               - (header.settingsVisible ? settings.width + Theme.paddingMedium : 0)
-        spacing: Theme.paddingSmall
+        x: header.backVisible ? back.x + back.width : Style.AppStyle.horizontalPageMargin
+        y: Style.AppStyle.paddingSmall
+        width: parent.width - x - Style.AppStyle.horizontalPageMargin
+               - (header.settingsVisible ? settings.width + Style.AppStyle.paddingMedium : 0)
+        spacing: Style.AppStyle.paddingSmall
         Label {
+            id: titleLabel
             width: parent.width
             text: header.title
             textFormat: Text.PlainText
             wrapMode: Text.WordWrap
-            font.pixelSize: Theme.fontSizeLarge
+            font.pixelSize: Style.AppStyle.fontSizeLarge
             font.bold: true
             color: Style.AppStyle.text
         }
@@ -52,22 +53,22 @@ Item {
             text: header.subtitle
             textFormat: Text.PlainText
             wrapMode: Text.WordWrap
-            font.pixelSize: Theme.fontSizeExtraSmall
+            font.pixelSize: Style.AppStyle.fontSizeExtraSmall
             color: Style.AppStyle.secondary
         }
     }
     BackgroundItem {
         id: settings
         visible: header.settingsVisible
-        anchors { right: parent.right; rightMargin: Theme.horizontalPageMargin }
-        y: Theme.paddingSmall
-        width: Theme.itemSizeSmall
+        anchors { right: parent.right; rightMargin: Style.AppStyle.horizontalPageMargin }
+        y: Style.AppStyle.paddingSmall
+        width: Style.AppStyle.itemSizeSmall
         height: width
         Accessible.name: qsTr("Настройки")
         onClicked: header.settingsRequested()
         Rectangle {
             anchors.centerIn: parent
-            width: Theme.itemSizeExtraSmall
+            width: Style.AppStyle.itemSizeExtraSmall
             height: width
             radius: width / 2
             color: settings.down ? Style.AppStyle.raised : Style.AppStyle.surface
@@ -76,7 +77,7 @@ Item {
         Label {
             anchors.centerIn: parent
             text: "•••"
-            font.pixelSize: Theme.fontSizeSmall
+            font.pixelSize: Style.AppStyle.fontSizeSmall
             color: Style.AppStyle.text
         }
     }

@@ -17,6 +17,7 @@ class ChatSession : public QObject
     Q_PROPERTY(QString activeModelId READ activeModelId NOTIFY changed)
     Q_PROPERTY(QString generatingChatId READ generatingChatId NOTIFY changed)
     Q_PROPERTY(QString errorText READ errorText NOTIFY changed)
+    Q_PROPERTY(QString systemPrompt READ systemPrompt NOTIFY changed)
 public:
     ChatSession(ModelManager *models, RuntimeManager *runtime, ChatStore *store, QObject *parent = nullptr);
     ~ChatSession() override;
@@ -24,6 +25,7 @@ public:
     QString activeModelId() const;
     QString generatingChatId() const { return m_generating; }
     QString errorText() const;
+    QString systemPrompt() const { return m_systemPrompt; }
     Q_INVOKABLE bool startModel(const QString &id);
     Q_INVOKABLE bool stopModel(const QString &id);
     Q_INVOKABLE QString createChat(const QString &modelId);
@@ -32,6 +34,7 @@ public:
     Q_INVOKABLE bool cancelGeneration(const QString &chatId);
     Q_INVOKABLE bool removeModel(const QString &id);
     Q_INVOKABLE QVariantList contextMessages(const QString &id) const;
+    Q_INVOKABLE bool saveSystemPrompt(const QString &prompt);
     void flushDrafts();
 signals:
     void changed();
@@ -45,7 +48,7 @@ private:
     ChatStore *m_store;
     AiClient m_client;
     QTimer m_render, m_checkpoint, m_draftTimer;
-    QString m_error, m_pendingStart, m_generating, m_messageId, m_text;
+    QString m_error, m_pendingStart, m_generating, m_messageId, m_text, m_systemPrompt;
     QHash<QString, QString> m_modelErrors;
     QHash<QString, QString> m_drafts;
 };

@@ -20,11 +20,11 @@ Shared.AppPage {
     }
     SilicaFlickable {
         anchors.fill: parent
-        contentHeight: content.height + Theme.paddingLarge
+        contentHeight: content.height + Style.AppStyle.paddingLarge
         Column {
             id: content
             width: parent.width
-            spacing: Theme.paddingMedium
+            spacing: Style.AppStyle.paddingMedium
             Shared.ScreenHeader {
                 title: qsTr("Импорт GGUF")
                 backVisible: true
@@ -35,7 +35,7 @@ Shared.AppPage {
                            + "После импорта модель можно запустить из её карточки.")
             }
             Shared.ActionButton {
-                x: Theme.horizontalPageMargin
+                x: Style.AppStyle.horizontalPageMargin
                 width: parent.width - 2 * x
                 visible: page.manager.recoveryNeeded
                 enabled: !page.manager.importing
@@ -44,19 +44,20 @@ Shared.AppPage {
                 onClicked: page.manager.recoverIndex()
             }
             Shared.ActionButton {
-                x: Theme.horizontalPageMargin
+                x: Style.AppStyle.horizontalPageMargin
                 width: parent.width - 2 * x
                 text: qsTr("Выбрать GGUF-файл")
                 enabled: !page.manager.importing
                 onClicked: pageStack.push(picker)
             }
             Label {
-                x: Theme.horizontalPageMargin
+                x: Style.AppStyle.horizontalPageMargin
                 width: parent.width - 2 * x
                 visible: page.manager.importing
                 text: page.manager.importName
                 textFormat: Text.PlainText
                 wrapMode: Text.WrapAnywhere
+                font.pixelSize: Style.AppStyle.fontSizeSmall
                 color: Style.AppStyle.text
             }
             ProgressBar {
@@ -69,7 +70,7 @@ Shared.AppPage {
                 valueText: Math.floor(value * 100) + "%"
             }
             Shared.ActionButton {
-                x: Theme.horizontalPageMargin
+                x: Style.AppStyle.horizontalPageMargin
                 width: parent.width - 2 * x
                 visible: page.manager.importing
                 text: qsTr("Отменить импорт")
