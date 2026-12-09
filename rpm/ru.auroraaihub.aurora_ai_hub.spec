@@ -4,10 +4,9 @@
 Name:       ru.auroraaihub.aurora_ai_hub
 Summary:    Локальная платформа для работы с ИИ-моделями
 Version:    0.1
-Release:    9
+Release:    10
 License:    BSD-3-Clause and BSD-2-Clause and MIT
 URL:        https://auroraos.ru
-Obsoletes:  ru.auroraaihub.smart_notes < 0.1-9
 Source0:    %{name}-%{version}.tar.bz2
 
 Requires:   sailfishsilica-qt5 >= 0.10.9
@@ -44,6 +43,9 @@ BuildRequires:  pkgconfig(Qt5Sql)
 %{_datadir}/icons/hicolor/*/apps/%{name}.png
 
 %changelog
+* Thu Dec 10 2026 Aurora AI Hub contributors - 0.1-10
+- remove disallowed Obsoletes metadata; AI Notes is no longer packaged
+
 * Thu Dec 10 2026 Aurora AI Hub contributors - 0.1-9
 - remove the experimental AI Notes client and D-Bus summary prototype
 
