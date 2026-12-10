@@ -1,43 +1,117 @@
 name: Local models and chat checks
+
 on:
-  pull_request:
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
+
 permissions:
   contents: read
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  checks:
+  node:
+    name: Node logic and paths
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Check mock logic and project paths
+        run: |
+          mkdir -p build/reports
+          node --test tests/unit/*.test.cjs 2>&1 | tee build/reports/node.log
+      - name: Upload Node log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: node-checks
+          path: build/reports/node.log
+          retention-days: 14
+
+  cpp:
+    name: C++ (${{ matrix.mode }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mode: regular
+            sanitizers: 'OFF'
+          - mode: sanitizers
+            sanitizers: 'ON'
+    env:
+      GGUF_TEST_MODEL: ${{ github.workspace }}/build/fixtures/stories260K.gguf
+      QT_LOGGING_TO_CONSOLE: '1'
+      ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Install Qt 5 test tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build qtbase5-dev libqt5sql5-sqlite \
-            qtdeclarative5-dev-tools qml-module-qtquick2 qml-module-qttest
+          sudo apt-get install -y cmake ninja-build qtbase5-dev libqt5sql5-sqlite
       - name: Fetch pinned tiny GGUF fixture
         run: |
-          mkdir -p build/fixtures
-          curl -fL --retry 3 \
+          mkdir -p build/fixtures build/reports
+          curl -fL --retry 3 --connect-timeout 15 --max-time 180 \
             https://huggingface.co/ggml-org/tiny-llamas/resolve/def3e2dd70df35ecbf6403ea347de4c5977220c1/stories260K.gguf \
             -o build/fixtures/stories260K.gguf
           echo '047bf46455a544931cff6fef14d7910154c56afbc23ab1c5e56a72e69912c04b  build/fixtures/stories260K.gguf' | sha256sum -c -
-      - name: Check mock logic and project paths
-        run: node --test tests/unit/mock-state.test.cjs tests/unit/project-structure.test.cjs
-      - name: Check C++ storage, runtime and streaming
+      - name: Build C++ checks
         env:
-          GGUF_TEST_MODEL: ${{ github.workspace }}/build/fixtures/stories260K.gguf
-          QT_LOGGING_TO_CONSOLE: '1'
+          QA_SANITIZERS: ${{ matrix.sanitizers }}
         run: |
-          cmake -S tests -B build/core-checks -GNinja
-          cmake --build build/core-checks --parallel 2
-          ctest --test-dir build/core-checks --output-on-failure
+          cmake -S tests -B build/core-checks -GNinja -DCMAKE_BUILD_TYPE=Debug \
+            -DQA_ENABLE_SANITIZERS="$QA_SANITIZERS" 2>&1 | tee build/reports/configure.log
+          cmake --build build/core-checks --parallel 2 2>&1 | tee build/reports/build.log
+      - name: Check storage, runtime and streaming
+        run: |
+          ctest --test-dir build/core-checks --output-on-failure --no-tests=error \
+            --output-junit "$GITHUB_WORKSPACE/build/reports/cpp.xml" 2>&1 | tee build/reports/ctest.log
+      - name: Upload C++ logs and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cpp-${{ matrix.mode }}
+          path: |
+            build/reports/
+            build/core-checks/Testing/Temporary/
+          retention-days: 14
+
+  qml:
+    name: QML adapters and palette
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install QML test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qtdeclarative5-dev-tools qml-module-qtquick2 qml-module-qttest
       - name: Check QML adapters and palette
         env:
           QT_QPA_PLATFORM: offscreen
           QT_QUICK_BACKEND: software
-        run: qmltestrunner -input tests/qml -platform offscreen
+        run: |
+          mkdir -p build/reports
+          qmltestrunner -input tests/qml -platform offscreen \
+            -o build/reports/qml.xml,junitxml -o -,txt 2>&1 | tee build/reports/qml.log
+      - name: Upload QML logs and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qml-checks
+          path: build/reports/
+          retention-days: 14

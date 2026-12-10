@@ -3,9 +3,9 @@
 | Workflow | Запуск | Назначение |
 | --- | --- | --- |
 | `pr-docs.yml` | PR в main | Требует STATUS или объяснённое исключение для функциональных изменений |
-| `aurora-ci.yml` | PR в main, вручную | Полный RPM x86_64 через Aurora Build Tools; включает сборку runtime |
+| `aurora-ci.yml` | PR в main, push в main, вручную | Автотесты, затем RPM x86_64 через Aurora Build Tools |
 | `aurora-hosted-probe.yml` | PR в main | Диагностика Docker, сети и ресурсов |
-| `local-checks.yml` | PR в main, вручную | Node, C++/SQLite/HTTP с тестовым сервером, QML на Qt 5 Ubuntu |
+| `local-checks.yml` | Вызов из aurora-ci, вручную | Node, C++/SQLite/HTTP, санитайзеры и QML на Qt 5 Ubuntu |
 | `llama-server.yml` | Прежняя ветка Issue #9, вручную | Отдельный закреплённый CPU-бинарник |
 | `llama-server-mb2.yml` | Изменение workflow в прежней ветке Issue #9 | Standalone-сборка MB2 |
 | `llama-server-emulator.yml` | Изменение workflow в прежней ветке Issue #9 | Прежний эксперимент с x86_64 эмулятором |
@@ -16,14 +16,39 @@
 
 ## Границы
 
+`aurora-ci.yml` вызывает `local-checks.yml` через `workflow_call` из того же коммита;
+RPM job зависит от результата всех проверок через `needs: checks`. Это стандартный механизм
+[повторного использования workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows).
+Отдельного автоматического PR-запуска `local-checks.yml` нет, чтобы не дублировать проверки.
+Ручной запуск local-checks выполняет только тесты. Новые коммиты отменяют предыдущий
+прогон aurora-ci в том же PR/ветке.
+
+Проверки разделены на Node.js 22, C++ с Qt 5 (обычный Debug и AddressSanitizer/UBSan) и QML.
+Ошибки одной C++-конфигурации не отменяют вторую. Санитайзеры останавливают тест при найденной
+ошибке; LSan включён. Это проверка тестируемого кода, не профилирование RAM llama-server.
+Журналы и JUnit-отчёты C++/QML выгружаются также при падениях, если были созданы;
+срок хранения 14 дней. SHA-256 модели проверяется перед сборкой, CTest ограничивает время тестов.
+
+Внешний fork-PR выполняет тесты, но пропускает RPM, как и прежде. Workflows используют
+`contents: read`; credentials checkout не сохраняются. Настройки branch protection не менялись:
+после первого удалённого прогона сверить имена обязательных проверок с новыми jobs.
+
+Доставка сейчас ограничена артефактом RPM успешного job и журналами. Автоматический релиз,
+производственная подпись и установка на устройство не настроены; для этого ещё нужны
+проверка RPM регулярным валидатором, smoke на Aurora OS и согласованный способ подписи.
+
 `aurora-ci.yml` использует `hub.omp.ru/public/sdk-build-tools:5.2.1` и `apptool build --x64`.
 Для внешних fork-PR сборка RPM пропускается. Первая сборка runtime требует загрузки закреплённого
 архива. Проверять доступность реестра, codeload.github.com, ресурсы и результат самого job.
 
-Новый `local-checks.yml` загружает маленькую stories260K по закреплённому URL и SHA-256.
+`local-checks.yml` загружает маленькую stories260K по закреплённому URL и SHA-256.
 Он собирает `tests/CMakeLists.txt` без Sailfish Silica. Тестовый HTTP-сервер — часть раннера,
 а настоящий инференс запускается только при явном `GGUF_TEST_SERVER` и в этом job не заявлен.
 Host Qt 5 Ubuntu не заменяет Qt 5.6.3 целевого SDK, Sailjail или ARM-прогон.
+
+Изменения ветки `qa/tests-ci` от 2026-12-10 проверены локально actionlint 1.7.12 и прогонами
+из [VALIDATION](VALIDATION.md). Сам GitHub Actions и новый RPM не запускались: commit/push
+не выполнялись. Тег Aurora-образа оставлен прежним; проверенный digest пока не зафиксирован.
 
 Первый запуск `local-checks.yml` в [PR #15](https://github.com/liquoree/aurora-ai-hub/actions/runs/46696895238/job/142819281064?pr=15)
 скомпилировал оба C++-раннера, но аварийный тест импорта ожидал ровно один `.part`.

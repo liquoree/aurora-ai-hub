@@ -11,6 +11,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QDataStream>
+#include <QSqlQuery>
 #include <QDebug>
 #include <QSettings>
 #include <functional>
@@ -239,6 +240,248 @@ void session(const QString &binary, const QString &modelPath, bool real)
     CHECK(hub.removeModel(id));
     CHECK(models.models().isEmpty() && store.chats().isEmpty());
 }
+
+void systemPromptSettings(const QString &binary)
+{
+    QTemporaryDir directory;
+    const QString source = directory.path() + "/model.gguf";
+    QFile file(source); CHECK(file.open(QIODevice::WriteOnly)); file.write(fixture()); file.close();
+    ModelManager models(directory.path() + "/models");
+    const QString id = import(models, source);
+    RuntimeManager runtime(binary);
+    ChatStore store(directory.path() + "/chats.sqlite");
+    ChatSession hub(&models, &runtime, &store);
+    const QString first = hub.createChat(id), second = hub.createChat(id);
+    CHECK(!hub.systemPrompt().isEmpty());
+    const QString prompt = QString::fromUtf8("Отвечай кратко 🌌");
+    CHECK(hub.saveSystemPrompt(" \n" + prompt + "\t "));
+    CHECK(hub.systemPrompt() == prompt);
+    const QString reply = store.beginReply(first, "question");
+    CHECK(!reply.isEmpty() && store.updateReply(reply, "answer", "complete"));
+    const QVariantList history = store.context(first);
+    const QVariantList context = hub.contextMessages(first);
+    CHECK(context.size() == 3 && context.first().toMap().value("role") == "system");
+    CHECK(context.first().toMap().value("content") == prompt);
+    CHECK(hub.contextMessages(second).size() == 1);
+    CHECK(hub.contextMessages(second).first() == context.first());
+    CHECK(hub.saveSystemPrompt(QString(4000, 'x')));
+    CHECK(!hub.saveSystemPrompt(QString(4001, 'y')));
+    CHECK(!hub.errorText().isEmpty() && hub.systemPrompt() == QString(4000, 'x'));
+    {
+        ChatSession reopened(&models, &runtime, &store);
+        CHECK(reopened.systemPrompt() == QString(4000, 'x'));
+    }
+    CHECK(hub.saveSystemPrompt(" \n\t "));
+    CHECK(hub.systemPrompt().isEmpty() && hub.errorText().isEmpty());
+    CHECK(hub.contextMessages(first) == history && hub.contextMessages(second).isEmpty());
+    ChatSession cleared(&models, &runtime, &store);
+    CHECK(cleared.systemPrompt().isEmpty());
+    CHECK(store.context(first) == history);
+    CHECK(runtime.state() == "stopped" && runtime.processId() == 0);
+}
+
+void storageGuards()
+{
+    QTemporaryDir directory;
+    const QString path = directory.path() + "/chats.sqlite";
+    QString id;
+    {
+        ChatStore first(path);
+        CHECK(first.ready());
+        id = first.create("model-a");
+        CHECK(!id.isEmpty() && first.saveDraft(id, "preserved"));
+        {
+            ChatStore second(path);
+            CHECK(!second.ready() && !second.errorText().isEmpty());
+            CHECK(second.create("model-b").isEmpty());
+            CHECK(!second.saveDraft(id, "overwritten"));
+            CHECK(!second.removeModel("model-a"));
+        }
+        CHECK(first.chat(id).value("draft") == "preserved");
+        CHECK(first.beginReply("missing-chat", "orphan").isEmpty());
+        CHECK(first.chat(id).value("messages").toList().isEmpty());
+        const QString reply = first.beginReply(id, "valid after rollback");
+        CHECK(!reply.isEmpty() && first.updateReply(reply, "answer", "complete"));
+    }
+    {
+        ChatStore reopened(path);
+        CHECK(reopened.ready() && reopened.context(id).size() == 2);
+    }
+    const QString futurePath = directory.path() + "/future.sqlite";
+    const QString connection = "qa-future-schema";
+    {
+        QSqlDatabase database = QSqlDatabase::addDatabase("QSQLITE", connection);
+        database.setDatabaseName(futurePath);
+        CHECK(database.open());
+        QSqlQuery query(database);
+        CHECK(query.exec("PRAGMA user_version=2"));
+        CHECK(query.exec("CREATE TABLE future_data(value TEXT)"));
+        CHECK(query.exec("INSERT INTO future_data VALUES('preserve me')"));
+    }
+    QSqlDatabase::removeDatabase(connection);
+    QFile future(futurePath);
+    CHECK(future.open(QIODevice::ReadOnly));
+    const QByteArray before = future.readAll();
+    future.close();
+    {
+        ChatStore unsupported(futurePath);
+        CHECK(!unsupported.ready() && !unsupported.errorText().isEmpty());
+        CHECK(unsupported.create("model-a").isEmpty());
+    }
+    CHECK(future.open(QIODevice::ReadOnly) && future.readAll() == before);
+    const QString corruptPath = directory.path() + "/corrupt.sqlite";
+    QFile corrupt(corruptPath);
+    CHECK(corrupt.open(QIODevice::WriteOnly));
+    const QByteArray invalid("not a SQLite database");
+    CHECK(corrupt.write(invalid) == invalid.size());
+    corrupt.close();
+    {
+        ChatStore broken(corruptPath);
+        CHECK(!broken.ready() && !broken.errorText().isEmpty());
+    }
+    CHECK(corrupt.open(QIODevice::ReadOnly) && corrupt.readAll() == invalid);
+}
+
+void draftAndInputGuards(const QString &binary)
+{
+    QTemporaryDir directory;
+    const QString source = directory.path() + "/model.gguf";
+    QFile file(source); CHECK(file.open(QIODevice::WriteOnly)); file.write(fixture()); file.close();
+    ModelManager models(directory.path() + "/models");
+    const QString id = import(models, source);
+    RuntimeManager runtime(binary);
+    ChatStore store(directory.path() + "/chats.sqlite");
+    QString first, second;
+    {
+        ChatSession hub(&models, &runtime, &store);
+        first = hub.createChat(id); second = hub.createChat(id);
+        CHECK(!first.isEmpty() && !second.isEmpty());
+        CHECK(hub.createChat("unknown-model").isEmpty());
+        CHECK(!hub.sendMessage(first, " \n\t ") && !hub.sendMessage("missing-chat", "hello"));
+        CHECK(!hub.sendMessage(first, QString(16001, 'x')));
+        CHECK(!hub.saveDraft("missing-chat", "hello"));
+        CHECK(hub.saveDraft(first, QString(16000, 'a')));
+        CHECK(!hub.saveDraft(first, QString(16001, 'b')));
+        CHECK(chat(hub, first).value("draft").toString() == QString(16000, 'a'));
+        CHECK(hub.saveDraft(second, QString::fromUtf8("Отдельный черновик 🌌")));
+        // ждём реальной отложенной записи, а не только снимка для qml.
+        wait([&]() { return store.chat(second).value("draft").toString() == QString::fromUtf8("Отдельный черновик 🌌"); });
+        CHECK(store.chat(first).value("draft").toString() == QString(16000, 'a'));
+        CHECK(hub.saveDraft(first, "saved by destructor"));
+        CHECK(chat(hub, first).value("messages").toList().isEmpty());
+        CHECK(runtime.state() == "stopped" && runtime.processId() == 0);
+    }
+    CHECK(store.chat(first).value("draft") == "saved by destructor");
+    CHECK(store.chat(second).value("draft").toString() == QString::fromUtf8("Отдельный черновик 🌌"));
+    ChatSession reopened(&models, &runtime, &store);
+    CHECK(chat(reopened, first).value("draft") == "saved by destructor");
+}
+
+void cancelDuringVerification(const QString &binary)
+{
+    QTemporaryDir directory;
+    const QString source = directory.path() + "/model.gguf";
+    QFile file(source); CHECK(file.open(QIODevice::WriteOnly)); file.write(fixture()); file.close();
+    ModelManager models(directory.path() + "/models");
+    const QString id = import(models, source);
+    RuntimeManager runtime(binary);
+    ChatStore store(directory.path() + "/chats.sqlite");
+    ChatSession hub(&models, &runtime, &store);
+    const QString first = hub.createChat(id), second = hub.createChat(id);
+    CHECK(hub.sendMessage(first, "cancel before launch"));
+    CHECK(models.importing() && runtime.processId() == 0 && hub.activeModelId().isEmpty());
+    CHECK(!hub.cancelGeneration(second));
+    CHECK(!hub.sendMessage(second, "parallel"));
+    CHECK(!hub.removeModel(id));
+    CHECK(hub.stopModel(id));
+    CHECK(!models.importing() && hub.generatingChatId().isEmpty());
+    CHECK(runtime.processId() == 0 && runtime.state() == "stopped");
+    CHECK(store.chat(first).value("messages").toList().last().toMap().value("status") == "cancelled");
+    CHECK(store.context(first).isEmpty() && store.chat(second).value("messages").toList().isEmpty());
+    CHECK(hub.sendMessage(first, "retry after cancellation"));
+    wait([&]() { return hub.generatingChatId().isEmpty(); });
+    CHECK(store.chat(first).value("messages").toList().last().toMap().value("status") == "complete");
+    CHECK(store.context(first).size() == 2);
+    CHECK(store.context(first).first().toMap().value("content") == "retry after cancellation");
+    CHECK(hub.stopModel(id));
+    wait([&]() { return runtime.state() == "stopped"; });
+}
+
+void tamperedModelCannotStart(const QString &binary)
+{
+    QTemporaryDir directory;
+    const QString source = directory.path() + "/model.gguf";
+    const QByteArray bytes = fixture();
+    QFile file(source); CHECK(file.open(QIODevice::WriteOnly)); file.write(bytes); file.close();
+    ModelManager models(directory.path() + "/models");
+    const QString id = import(models, source);
+    const QString storedPath = models.models().first().toMap().value("filePath").toString();
+    QFile stored(storedPath);
+    CHECK(stored.open(QIODevice::ReadWrite) && stored.seek(100));
+    CHECK(stored.write("z", 1) == 1); stored.close();
+    RuntimeManager runtime(binary);
+    ChatStore store(directory.path() + "/chats.sqlite");
+    ChatSession hub(&models, &runtime, &store);
+    const QString idChat = hub.createChat(id);
+    CHECK(hub.sendMessage(idChat, "must fail hash verification"));
+    wait([&]() { return hub.generatingChatId().isEmpty(); });
+    CHECK(runtime.processId() == 0 && hub.activeModelId().isEmpty());
+    CHECK(!hub.errorText().isEmpty());
+    CHECK(store.chat(idChat).value("messages").toList().last().toMap().value("status") == "failed");
+    CHECK(store.context(idChat).isEmpty());
+    CHECK(models.importFile(QUrl::fromLocalFile(source)));
+    wait([&]() { return !models.importing(); });
+    CHECK(models.errorText().isEmpty());
+    CHECK(hub.sendMessage(idChat, "after repair"));
+    wait([&]() { return hub.generatingChatId().isEmpty(); });
+    CHECK(store.chat(idChat).value("messages").toList().last().toMap().value("status") == "complete");
+    CHECK(store.context(idChat).size() == 2);
+    CHECK(hub.stopModel(id));
+    wait([&]() { return runtime.state() == "stopped"; });
+}
+
+void modelSwitchAndRemoval(const QString &binary)
+{
+    QTemporaryDir directory;
+    const QString source = directory.path() + "/model.gguf";
+    QFile file(source); CHECK(file.open(QIODevice::WriteOnly)); file.write(fixture()); file.close();
+    ModelManager models(directory.path() + "/models");
+    const QString firstModel = import(models, source);
+    QByteArray other = fixture(); other[100] = 'y';
+    CHECK(file.open(QIODevice::WriteOnly)); file.write(other); file.close();
+    CHECK(models.importFile(QUrl::fromLocalFile(source)));
+    wait([&]() { return !models.importing(); });
+    CHECK(models.models().size() == 2);
+    const QString secondModel = models.models().last().toMap().value("id").toString();
+    CHECK(firstModel != secondModel);
+    RuntimeManager runtime(binary);
+    ChatStore store(directory.path() + "/chats.sqlite");
+    ChatSession hub(&models, &runtime, &store);
+    const QString firstChat = hub.createChat(firstModel), secondChat = hub.createChat(secondModel);
+    CHECK(hub.saveDraft(secondChat, "other model draft")); hub.flushDrafts();
+    CHECK(hub.startModel(firstModel));
+    wait([&]() { return runtime.state() == "running"; });
+    const qint64 pid = runtime.processId();
+    const QByteArray key = runtime.apiKey();
+    CHECK(pid > 0 && !key.isEmpty() && runtime.endpoint().host() == "127.0.0.1");
+    CHECK(hub.startModel(firstModel) && runtime.processId() == pid);
+    CHECK(!hub.startModel(secondModel) && !hub.sendMessage(secondChat, "other model"));
+    CHECK(hub.activeModelId() == firstModel && runtime.processId() == pid);
+    CHECK(store.chat(secondChat).value("messages").toList().isEmpty());
+    CHECK(store.chat(secondChat).value("draft") == "other model draft");
+    CHECK(!hub.stopModel(secondModel) && !hub.removeModel(firstModel));
+    CHECK(hub.stopModel(firstModel));
+    wait([&]() { return runtime.state() == "stopped"; });
+    CHECK(hub.activeModelId().isEmpty() && runtime.processId() == 0);
+    CHECK(hub.startModel(secondModel));
+    wait([&]() { return runtime.state() == "running"; });
+    CHECK(hub.activeModelId() == secondModel && runtime.apiKey() != key);
+    CHECK(hub.removeModel(firstModel));
+    CHECK(store.chat(firstChat).isEmpty());
+    CHECK(store.chats().size() == 1 && store.chat(secondChat).value("draft") == "other model draft");
+    CHECK(hub.stopModel(secondModel));
+    wait([&]() { return runtime.state() == "stopped"; });
+}
 }
 
 int main(int argc, char **argv)
@@ -268,10 +511,20 @@ int main(int argc, char **argv)
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDirectory.path());
     int failures = 0;
     auto run = [&](const char *name, const std::function<void()> &test) {
+        // настройки одного сценария не должны влиять на следующий.
+        QSettings settings;
+        settings.clear();
+        settings.sync();
         try { test(); qInfo() << "PASS" << name; }
         catch (const std::exception &error) { ++failures; qCritical() << "FAIL" << name << error.what(); }
     };
     run("SQLite persistence, context isolation, interruption, bound values", storage);
+    run("system prompt persistence, limits, clearing and context isolation", [&]() { systemPromptSettings(app.applicationFilePath()); });
+    run("storage lock, rollback, unsupported schema and corrupt database", storageGuards);
+    run("draft limits, delayed save, shutdown flush and invalid input", [&]() { draftAndInputGuards(app.applicationFilePath()); });
+    run("cancel during hash verification and retry", [&]() { cancelDuringVerification(app.applicationFilePath()); });
+    run("tampered model cannot launch; repaired model replies", [&]() { tamperedModelCannotStart(app.applicationFilePath()); });
+    run("single runtime, model switch and isolated removal", [&]() { modelSwitchAndRemoval(app.applicationFilePath()); });
     run("fake process, split UTF-8 SSE, cancellation, model lifecycle", [&]() {
         QTemporaryDir directory;
         const QString path = directory.path() + "/test.gguf";

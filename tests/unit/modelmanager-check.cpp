@@ -367,6 +367,138 @@ public:
         QCOMPARE(manager.models().first().toMap().value("id").toString(),
                  QString("047bf46455a544931cff6fef14d7910154c56afbc23ab1c5e56a72e69912c04b"));
     }
+
+    void lockedStorageRejectsWritesAndReopens()
+    {
+        QTemporaryDir directory;
+        const QString root = directory.path() + "/models", source = directory.path() + "/model.gguf";
+        QVERIFY(writeFile(source, fixture()));
+        QString id;
+        {
+            ModelManager manager(root);
+            QVERIFY(manager.importFile(QUrl::fromLocalFile(source)));
+            QTRY_VERIFY(!manager.importing());
+            id = manager.models().first().toMap().value("id").toString();
+            QFile index(root + "/index.json");
+            QVERIFY(index.open(QIODevice::ReadOnly));
+            const QByteArray before = index.readAll();
+            index.close();
+            ModelManager second(root);
+            QVERIFY(!second.errorText().isEmpty());
+            QVERIFY(!second.importFile(QUrl::fromLocalFile(source)));
+            QVERIFY(!second.removeModel(id));
+            QVERIFY(!second.togglePin(id));
+            QVERIFY(!second.verifyModel(id));
+            QVERIFY(!second.recoverIndex());
+            QVERIFY(index.open(QIODevice::ReadOnly));
+            QCOMPARE(index.readAll(), before);
+            QCOMPARE(manager.models().size(), 1);
+            QCOMPARE(artifacts(root).size(), 1);
+        }
+        ModelManager reopened(root);
+        QVERIFY(reopened.errorText().isEmpty());
+        QVERIFY(reopened.togglePin(id));
+        QVERIFY(reopened.models().first().toMap().value("pinned").toBool());
+    }
+
+    void verificationCancellationPreservesModel()
+    {
+        QTemporaryDir directory;
+        const QString root = directory.path() + "/models", source = directory.path() + "/model.gguf";
+        const QByteArray bytes = fixture();
+        QVERIFY(writeFile(source, bytes));
+        ModelManager manager(root);
+        QVERIFY(manager.importFile(QUrl::fromLocalFile(source)));
+        QTRY_VERIFY(!manager.importing());
+        const QString id = manager.models().first().toMap().value("id").toString();
+        int finished = 0;
+        bool valid = true;
+        QString verifiedId;
+        connect(&manager, &ModelManager::verificationFinished, &manager,
+                [&](const QString &value, bool success) { ++finished; valid = success; verifiedId = value; });
+        QVERIFY(!manager.verifyModel("../outside"));
+        QVERIFY(manager.verifyModel(id));
+        QVERIFY(!manager.verifyModel(id));
+        QVERIFY(!manager.importFile(QUrl::fromLocalFile(source)));
+        QVERIFY(!manager.togglePin(id));
+        QVERIFY(!manager.removeModel(id));
+        manager.cancelImport();
+        QCOMPARE(finished, 1);
+        QCOMPARE(verifiedId, id);
+        QVERIFY(!valid && !manager.importing());
+        QFile stored(root + "/" + id + ".gguf");
+        QVERIFY(stored.open(QIODevice::ReadOnly));
+        QCOMPARE(stored.readAll(), bytes);
+        QCOMPARE(manager.models().size(), 1);
+        QVERIFY(manager.verifyModel(id));
+        QTRY_VERIFY(!manager.importing());
+        QCOMPARE(finished, 2);
+        QVERIFY(valid);
+    }
+
+    void recoveryPreservesMetadataAndInvalidFiles()
+    {
+        QTemporaryDir directory;
+        const QString root = directory.path() + "/models", source = directory.path() + "/named-model.gguf";
+        const QByteArray bytes = fixture();
+        QVERIFY(writeFile(source, bytes));
+        QString id;
+        {
+            ModelManager manager(root);
+            QVERIFY(manager.importFile(QUrl::fromLocalFile(source)));
+            QTRY_VERIFY(!manager.importing());
+            id = manager.models().first().toMap().value("id").toString();
+            QVERIFY(manager.togglePin(id));
+        }
+        const QString corrupt = root + "/" + QString(64, '0') + ".gguf";
+        QVERIFY(writeFile(corrupt, bytes)); // корректный заголовок, но имя не совпадает с хешем.
+        QFile index(root + "/index.json");
+        QVERIFY(index.open(QIODevice::ReadOnly));
+        const QByteArray previousIndex = index.readAll();
+        index.close();
+        {
+            ModelManager manager(root);
+            QVERIFY(manager.recoveryNeeded());
+            QVERIFY(manager.recoverIndex());
+            QTRY_VERIFY(!manager.importing());
+            QCOMPARE(manager.models().size(), 1);
+            const QVariantMap row = manager.models().first().toMap();
+            QCOMPARE(row.value("id").toString(), id);
+            QCOMPARE(row.value("name").toString(), QString("named-model"));
+            QVERIFY(row.value("pinned").toBool());
+            QVERIFY(manager.recoveryNeeded());
+            QFile preserved(corrupt);
+            QVERIFY(preserved.open(QIODevice::ReadOnly));
+            QCOMPARE(preserved.readAll(), bytes);
+            const QStringList backups = QDir(root).entryList(QStringList() << "index.json.backup-*");
+            QCOMPARE(backups.size(), 1);
+            QFile backup(root + "/" + backups.first());
+            QVERIFY(backup.open(QIODevice::ReadOnly));
+            QCOMPARE(backup.readAll(), previousIndex);
+        }
+        ModelManager reopened(root);
+        QCOMPARE(reopened.models().size(), 1);
+        QVERIFY(reopened.models().first().toMap().value("pinned").toBool());
+        QVERIFY(QFileInfo::exists(corrupt));
+    }
+
+    void ggufV2UnicodePath()
+    {
+        QTemporaryDir directory;
+        const QString source = directory.path() + QString::fromUtf8("/модель с пробелами.gguf");
+        QByteArray bytes = fixture();
+        bytes[4] = 2;
+        QVERIFY(writeFile(source, bytes));
+        ModelManager manager(directory.path() + "/models");
+        QVERIFY(manager.importFile(QUrl::fromLocalFile(source)));
+        QTRY_VERIFY(!manager.importing());
+        QCOMPARE(manager.models().size(), 1);
+        const QVariantMap row = manager.models().first().toMap();
+        QCOMPARE(row.value("ggufVersion").toInt(), 2);
+        QCOMPARE(row.value("name").toString(), QString::fromUtf8("модель с пробелами"));
+        QCOMPARE(row.value("id").toString(), QString::fromLatin1(QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex()));
+        QVERIFY(row.value("available").toBool());
+    }
 };
 
 int main(int argc, char **argv)
@@ -393,7 +525,11 @@ int main(int argc, char **argv)
         {"actual stories260K SHA-256", [&]() { tests.actualStoriesModel(); }},
         {"missing index preserves files and allows reimport", [&]() { tests.missingIndexPreservesFiles(); }},
         {"same-size corruption verification and repair", [&]() { tests.sameSizeCorruptionRepair(); }},
-        {"recover corrupt index without original file", [&]() { tests.recoverWithoutOriginal(); }}
+        {"recover corrupt index without original file", [&]() { tests.recoverWithoutOriginal(); }},
+        {"locked storage rejects writes and reopens", [&]() { tests.lockedStorageRejectsWritesAndReopens(); }},
+        {"verification cancellation preserves model and permits retry", [&]() { tests.verificationCancellationPreservesModel(); }},
+        {"recovery preserves metadata, backup and invalid files", [&]() { tests.recoveryPreservesMetadataAndInvalidFiles(); }},
+        {"GGUF v2 and Unicode path with spaces", [&]() { tests.ggufV2UnicodePath(); }}
     };
     int failures = 0;
     for (const auto &test : cases) {
