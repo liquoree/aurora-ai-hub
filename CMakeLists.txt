@@ -11,6 +11,7 @@ find_package (Qt5 COMPONENTS Core Network Sql Qml Gui Quick LinguistTools REQUIR
 include(FindPkgConfig)
 pkg_search_module(AURORA auroraapp REQUIRED)
 pkg_search_module(AURORA auroraapp_i18n REQUIRED)
+pkg_search_module(RUNTIME_MANAGER runtime-manager-qt5 REQUIRED)
 
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
@@ -34,6 +35,9 @@ set(SOURCES
     core/chat/ChatStore.cpp
     core/chat/ChatSession.h
     core/chat/ChatSession.cpp
+    core/integrations/intents/SummarizeContract.h
+    core/integrations/intents/SummarizeIntentService.h
+    core/integrations/intents/SummarizeIntentService.cpp
     qml/${short_name}.qml
     qml/cover/DefaultCoverPage.qml
 
@@ -86,9 +90,6 @@ if(BUILD_LOCAL_CHAT_TESTS)
     add_test(NAME local_chat COMMAND local_chat_check)
 endif()
 
-set(CMAKE_SKIP_RPATH FALSE)
-set(CMAKE_BUILD_WITH_INSTALL_RPATH TRUE)
-set(CMAKE_INSTALL_RPATH "${CMAKE_INSTALL_PREFIX}/share/${PROJECT_NAME}/lib")
 
 add_executable(${PROJECT_NAME} ${SOURCES} ${QmFiles})
 target_compile_definitions(${PROJECT_NAME} PRIVATE
@@ -98,16 +99,19 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE
 target_include_directories(${PROJECT_NAME} PRIVATE
     $<BUILD_INTERFACE:
     ${AURORA_INCLUDE_DIRS}
+    ${RUNTIME_MANAGER_INCLUDE_DIRS}
 >)
 target_link_libraries(${PROJECT_NAME} PRIVATE
     Qt5::Quick
     Qt5::Network
     Qt5::Sql
     ${AURORA_LDFLAGS}
+    ${RUNTIME_MANAGER_LDFLAGS}
 )
 target_link_options(${PROJECT_NAME} PRIVATE "-Wl,--as-needed")
 
 include(core/runtime/llama.cmake)
+add_subdirectory(apps/sut)
 
 install(TARGETS ${PROJECT_NAME}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}

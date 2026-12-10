@@ -75,6 +75,79 @@ test('пути дополнительных ресурсов и системны
     }
 });
 
+test('«Суть» QML imports resolve to the shared source components', () => {
+    const appRoot = path.join(root, 'apps/sut/qml');
+    const files = walk(appRoot).filter(file => file.endsWith('.qml'));
+    assert.ok(files.length > 0, 'Нет QML-экрана приложения «Суть»');
+    for (const file of files) {
+        const source = fs.readFileSync(file, 'utf8');
+        for (const match of source.matchAll(/^\s*import\s+"([^"]+)"/gm)) {
+            const requested = match[1];
+            const target = requested.startsWith('shared/')
+                ? path.join(qmlRoot, requested)
+                : path.resolve(path.dirname(file), requested);
+            assert.ok(fs.existsSync(target), `${file}: отсутствует импорт ${requested}`);
+        }
+    }
+    const appCmake = fs.readFileSync(path.join(root, 'apps/sut/CMakeLists.txt'), 'utf8');
+    for (const file of ['qml/sut.qml', 'shared/style/AppStyle.qml',
+                        'shared/style/qmldir', 'shared/components/ActionButton.qml',
+                        'shared/components/AppPage.qml', 'shared/components/ScreenHeader.qml',
+                        'shared/components/Surface.qml']) {
+        assert.ok(appCmake.includes(file.split('/').slice(-2).join('/'))
+            || appCmake.includes(file.split('/').slice(-1)[0]), `Проверь установку общего ресурса ${file}`);
+    }
+});
+
+test('«Суть» starts as a Silica ApplicationWindow with an initial page', () => {
+    const ui = fs.readFileSync(path.join(root, 'apps/sut/qml/sut.qml'), 'utf8');
+    assert.match(ui, /ApplicationWindow\s*\{\s*initialPage/);
+    assert.match(ui, /initialPage\s*:\s*Component\s*\{/);
+    assert.match(ui, /Shared\.AppPage\s*\{/);
+});
+
+test('архивное приложение AI Notes не объявлено целями текущей сборки', () => {
+    const sutCmake = fs.readFileSync(path.join(root, 'apps/sut/CMakeLists.txt'), 'utf8');
+    const spec = fs.readFileSync(path.join(root, 'rpm/ru.auroraaihub.aurora_ai_hub.spec'), 'utf8');
+    assert.doesNotMatch(cmake, /ru\.auroraaihub\.smart_notes|examples\/smart-notes/i);
+    assert.doesNotMatch(sutCmake, /smart_notes|smart-notes/i);
+    assert.doesNotMatch(spec, /%package\s+-n\s+ru\.auroraaihub\.smart_notes/i);
+});
+test('«Суть» and Aurora AI Hub agree on the cancellable intent contract', () => {
+    const contract = fs.readFileSync(path.join(root, 'core/integrations/intents/SummarizeContract.h'), 'utf8');
+    const service = fs.readFileSync(path.join(root, 'core/integrations/intents/SummarizeIntentService.cpp'), 'utf8');
+    const client = fs.readFileSync(path.join(root, 'apps/sut/src/SummarizeController.cpp'), 'utf8');
+    const ui = fs.readFileSync(path.join(root, 'apps/sut/qml/sut.qml'), 'utf8');
+    const hostDesktop = fs.readFileSync(path.join(root, 'ru.auroraaihub.aurora_ai_hub.desktop'), 'utf8');
+    const clientDesktop = fs.readFileSync(path.join(root, 'apps/sut/ru.auroraaihub.sut.desktop'), 'utf8');
+    const rpm = fs.readFileSync(path.join(root, 'rpm/ru.auroraaihub.aurora_ai_hub.spec'), 'utf8');
+    const appCmake = fs.readFileSync(path.join(root, 'apps/sut/CMakeLists.txt'), 'utf8');
+    assert.ok(contract.includes('X-AuroraAIHub-Summarize'));
+    assert.ok(contract.includes('X-AuroraAIHub-CancelSummarize'));
+    assert.ok(service.includes('SummarizeContract::kSummarizeIntent'));
+    assert.ok(service.includes('SummarizeContract::kCancelIntent'));
+    assert.ok(client.includes('SummarizeContract::kSummarizeIntent'));
+    assert.ok(client.includes('SummarizeContract::kCancelIntent'));
+    for (const status of ['complete', 'failed', 'cancelled']) {
+        assert.ok(service.includes(`QStringLiteral("${status}")`));
+    }
+    assert.ok(service.includes('kMaximumInputLength'));
+    assert.ok(service.includes('m_client.cancel()'));
+    assert.ok(client.includes('kRequestTimeoutMs'));
+    assert.ok(client.includes('onlyPreferred'));
+    assert.ok(ui.includes('summarizer.cancel()'));
+    assert.ok(ui.includes('summarizer.copyText'));
+    assert.ok(hostDesktop.includes('Intents=X-AuroraAIHub-Summarize;X-AuroraAIHub-CancelSummarize'));
+    assert.ok(clientDesktop.includes('OrganizationName=ru.auroraaihub'));
+    assert.ok(rpm.includes('%package -n ru.auroraaihub.sut'));
+    assert.ok(!rpm.includes('Requires:   %{name} = %{version}-%{release}'));
+    assert.ok(rpm.includes('%package -n ru.auroraaihub.sut'));
+    assert.ok(rpm.includes('%define __requires_exclude ^libruntime-manager-qt5.*$'));
+    for (const size of ['86x86', '108x108', '128x128', '172x172']) {
+        assert.ok(appCmake.includes(size + '/ru.auroraaihub.aurora_ai_hub.png'));
+        assert.ok(rpm.includes('hicolor/' + size + '/apps/ru.auroraaihub.sut.png'));
+    }
+});
 test('каталоги переводов не ссылаются на удалённые страницы', () => {
     for (const file of walk(path.join(root, 'translations')).filter(file => file.endsWith('.ts'))) {
         const source = fs.readFileSync(file, 'utf8');

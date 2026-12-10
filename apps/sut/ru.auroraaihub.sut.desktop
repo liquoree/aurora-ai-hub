@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+X-Nemo-Application-Type=silica-qt5
+Icon=ru.auroraaihub.sut
+Exec=/usr/bin/ru.auroraaihub.sut
+Name=Суть
+Name[ru]=Суть
+
+[X-Application]
+OrganizationName=ru.auroraaihub
+ApplicationName=sut

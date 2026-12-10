@@ -21,15 +21,15 @@ private:
     qint64 m_parentPid = 0;
 };
 
-class RuntimeManager : public QObject
+class LlamaRuntimeManager : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(QString state READ state NOTIFY changed)
     Q_PROPERTY(QString modelId READ modelId NOTIFY changed)
     Q_PROPERTY(QString errorText READ errorText NOTIFY changed)
 public:
-    explicit RuntimeManager(const QString &binary, QObject *parent = nullptr);
-    ~RuntimeManager() override;
+    explicit LlamaRuntimeManager(const QString &binary, QObject *parent = nullptr);
+    ~LlamaRuntimeManager() override;
     QString state() const { return m_state; }
     QString modelId() const { return m_modelId; }
     QString errorText() const { return m_error; }
