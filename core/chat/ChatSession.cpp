@@ -4,7 +4,7 @@
 #include "../runtime/RuntimeManager.h"
 #include <QSettings>
 
-ChatSession::ChatSession(ModelManager *models, RuntimeManager *runtime, ChatStore *store, QObject *parent)
+ChatSession::ChatSession(ModelManager *models, LlamaRuntimeManager *runtime, ChatStore *store, QObject *parent)
     : QObject(parent), m_models(models), m_runtime(runtime), m_store(store)
 {
     const QString defaultPrompt = QStringLiteral(
@@ -46,7 +46,7 @@ ChatSession::ChatSession(ModelManager *models, RuntimeManager *runtime, ChatStor
         }
         emit changed();
     });
-    connect(runtime, &RuntimeManager::changed, this, [this]() {
+    connect(runtime, &LlamaRuntimeManager::changed, this, [this]() {
         emit changed();
         if (m_generating.isEmpty()) return;
         if (m_runtime->state() == QStringLiteral("running")) beginGeneration();

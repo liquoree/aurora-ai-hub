@@ -1,10 +1,12 @@
 # сохраняем changelog: sdk по умолчанию удаляет все записи
 %global _changelog_trimage 0
 
+%define __requires_exclude ^libruntime-manager-qt5.*$
+
 Name:       ru.auroraaihub.aurora_ai_hub
 Summary:    Локальная платформа для работы с ИИ-моделями
 Version:    0.1
-Release:    10
+Release:    13
 License:    BSD-3-Clause and BSD-2-Clause and MIT
 URL:        https://auroraos.ru
 Source0:    %{name}-%{version}.tar.bz2
@@ -16,6 +18,7 @@ BuildRequires:  pkgconfig(Qt5Qml)
 BuildRequires:  pkgconfig(Qt5Quick)
 BuildRequires:  pkgconfig(Qt5Network)
 BuildRequires:  pkgconfig(Qt5Sql)
+BuildRequires:  pkgconfig(runtime-manager-qt5)
 
 %description
 Интерфейс управления локальными ИИ-моделями для ОС Аврора.
@@ -23,11 +26,18 @@ BuildRequires:  pkgconfig(Qt5Sql)
 Есть локальный llama-server, потоковый чат с историей SQLite.
 Скачивание моделей не подключено.
 
+%package -n ru.auroraaihub.sut
+Summary:    Офлайн-сокращение текста через Aurora AI Hub
+Requires:   sailfishsilica-qt5 >= 0.10.9
+
+%description -n ru.auroraaihub.sut
+Небольшое приложение для локального сокращения текста моделью из Aurora AI Hub.
+
 %prep
 %autosetup
 
 %build
-%cmake -GNinja
+/usr/bin/cmake -DCMAKE_VERBOSE_MAKEFILE=ON -DCMAKE_INSTALL_PREFIX:PATH=%{_prefix} -DCMAKE_SKIP_RPATH:BOOL=ON -DBUILD_SHARED_LIBS:BOOL=ON -GNinja -S ../.. -B .
 %ninja_build
 
 %install
@@ -42,7 +52,29 @@ BuildRequires:  pkgconfig(Qt5Sql)
 %{_datadir}/applications/%{name}.desktop
 %{_datadir}/icons/hicolor/*/apps/%{name}.png
 
+%files -n ru.auroraaihub.sut
+%defattr(-,root,root,-)
+%{_bindir}/ru.auroraaihub.sut
+%{_datadir}/ru.auroraaihub.sut
+%{_datadir}/applications/ru.auroraaihub.sut.desktop
+%{_datadir}/icons/hicolor/86x86/apps/ru.auroraaihub.sut.png
+%{_datadir}/icons/hicolor/108x108/apps/ru.auroraaihub.sut.png
+%{_datadir}/icons/hicolor/128x128/apps/ru.auroraaihub.sut.png
+%{_datadir}/icons/hicolor/172x172/apps/ru.auroraaihub.sut.png
+
 %changelog
+* Thu Dec 10 2026 Aurora AI Hub contributors - 0.1-13
+- suppress the Hub window when Aurora starts the Intent handler without a GUI
+- remove obsolete AI Notes RPM artifacts and stale install records
+
+* Thu Dec 10 2026 Aurora AI Hub contributors - 0.1-12
+- launch Sut UI inside the Silica ApplicationWindow
+- exclude archived AI Notes build artifacts
+
+* Thu Dec 10 2026 Aurora AI Hub contributors - 0.1-11
+- add a standalone Sut text summarizer and Aurora Intent API
+
+
 * Thu Dec 10 2026 Aurora AI Hub contributors - 0.1-10
 - remove disallowed Obsoletes metadata; AI Notes is no longer packaged
 

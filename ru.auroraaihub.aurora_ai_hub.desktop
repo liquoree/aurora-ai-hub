@@ -10,3 +10,4 @@ Name[ru]=Аврора ИИ Hub
 Permissions=Documents;Downloads;Internet
 OrganizationName=ru.auroraaihub
 ApplicationName=aurora_ai_hub
+Intents=X-AuroraAIHub-Summarize;X-AuroraAIHub-CancelSummarize

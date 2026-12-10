@@ -162,7 +162,7 @@ void session(const QString &binary, const QString &modelPath, bool real)
     QTemporaryDir directory;
     ModelManager models(directory.path() + "/models");
     const QString id = import(models, modelPath);
-    RuntimeManager runtime(binary);
+    LlamaRuntimeManager runtime(binary);
     ChatStore store(directory.path() + "/chats.sqlite");
     ChatSession hub(&models, &runtime, &store);
     const QString first = hub.createChat(id), second = hub.createChat(id);
@@ -175,7 +175,7 @@ void session(const QString &binary, const QString &modelPath, bool real)
     CHECK(context.first().toMap().value("role") == "system");
     CHECK(context.first().toMap().value("content") == "Отвечай одной короткой фразой.");
     CHECK(hub.saveSystemPrompt(defaultPrompt));
-    RuntimeManager restoredRuntime(binary);
+    LlamaRuntimeManager restoredRuntime(binary);
     ChatSession restored(&models, &restoredRuntime, &store);
     CHECK(restored.systemPrompt() == defaultPrompt);
     CHECK(hub.sendMessage(first, "Once upon a time"));
@@ -246,8 +246,8 @@ int main(int argc, char **argv)
     QCoreApplication app(argc, argv);
     if (app.arguments().contains("--port")) return fakeServer(app);
     if (app.arguments().value(1) == "--parent-death-test") {
-        RuntimeManager runtime(app.applicationFilePath());
-        QObject::connect(&runtime, &RuntimeManager::changed, &runtime, [&]() {
+        LlamaRuntimeManager runtime(app.applicationFilePath());
+        QObject::connect(&runtime, &LlamaRuntimeManager::changed, &runtime, [&]() {
             if (runtime.state() == "running") {
                 QFile file(app.arguments().value(2));
                 if (!file.open(QIODevice::WriteOnly)) std::_Exit(2);
@@ -279,14 +279,14 @@ int main(int argc, char **argv)
         session(app.applicationFilePath(), path, false);
     });
     run("missing executable reports error", [&]() {
-        RuntimeManager runtime("/no/such/llama-server");
+        LlamaRuntimeManager runtime("/no/such/llama-server");
         CHECK(!runtime.start("model", "/no/model")); CHECK(runtime.state() == "error");
     });
     run("server crash during startup reports error", [&]() {
         QTemporaryDir directory;
         const QString path = directory.path() + "/crash.gguf";
         QFile file(path); CHECK(file.open(QIODevice::WriteOnly)); file.write(fixture()); file.close();
-        RuntimeManager runtime(app.applicationFilePath());
+        LlamaRuntimeManager runtime(app.applicationFilePath());
         CHECK(runtime.start("crash", path));
         wait([&]() { return runtime.state() == "error"; });
         CHECK(!runtime.errorText().isEmpty());
