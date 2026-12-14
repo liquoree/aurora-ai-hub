@@ -37,7 +37,7 @@ Requires:   sailfishsilica-qt5 >= 0.10.9
 %autosetup
 
 %build
-/usr/bin/cmake -DCMAKE_VERBOSE_MAKEFILE=ON -DCMAKE_INSTALL_PREFIX:PATH=%{_prefix} -DCMAKE_SKIP_RPATH:BOOL=ON -DBUILD_SHARED_LIBS:BOOL=ON -GNinja -S ../.. -B .
+/usr/bin/cmake -DCMAKE_VERBOSE_MAKEFILE=ON -DCMAKE_INSTALL_PREFIX:PATH=%{_prefix} -DCMAKE_SKIP_RPATH:BOOL=ON -DBUILD_SHARED_LIBS:BOOL=ON -DCMAKE_MAKE_PROGRAM:FILEPATH=/usr/bin/ninja -GNinja -S ../.. -B .
 %ninja_build
 
 %install

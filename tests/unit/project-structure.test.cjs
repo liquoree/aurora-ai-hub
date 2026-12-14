@@ -113,6 +113,34 @@ test('архивное приложение AI Notes не объявлено ц�
     assert.doesNotMatch(sutCmake, /smart_notes|smart-notes/i);
     assert.doesNotMatch(spec, /%package\s+-n\s+ru\.auroraaihub\.smart_notes/i);
 });
+test('каталог показывает уже установленный GGUF и блокирует повторную загрузку', () => {
+    const catalog = fs.readFileSync(path.join(root, 'core/models/HuggingFaceCatalog.cpp'), 'utf8');
+    const ui = fs.readFileSync(path.join(root, 'qml/features/catalog/CatalogModelPage.qml'), 'utf8');
+    assert.match(catalog, /refreshInstalledFiles/);
+    assert.match(catalog, /Эта модель уже есть на устройстве/);
+    assert.match(ui, /На устройстве/);
+    assert.match(ui, /!modelData\.installed/);
+});
+
+test('из страницы модели доступно явное удаление', () => {
+    const ui = fs.readFileSync(path.join(root, 'qml/features/models/ModelPage.qml'), 'utf8');
+    assert.match(ui, /Удалить модель и её чаты/);
+    assert.match(ui, /function requestRemove/);
+});
+
+test('приложения используют разные исходники иконок', () => {
+    for (const file of ['icons/aurora-ai-hub.svg', 'icons/sut.svg'])
+        assert.ok(fs.existsSync(path.join(root, file)), 'Нет векторного исходника ' + file);
+    for (const size of ['86x86', '108x108', '128x128', '172x172']) {
+        for (const name of ['ru.auroraaihub.aurora_ai_hub', 'ru.auroraaihub.sut']) {
+            const png = path.join(root, 'icons', size, name + '.png');
+            assert.ok(fs.existsSync(png), 'Нет иконки ' + png);
+            const bytes = fs.readFileSync(png);
+            assert.equal(bytes.readUInt32BE(16), Number(size.split('x')[0]));
+            assert.equal(bytes.readUInt32BE(20), Number(size.split('x')[1]));
+        }
+    }
+});
 test('«Суть» and Aurora AI Hub agree on the cancellable intent contract', () => {
     const contract = fs.readFileSync(path.join(root, 'core/integrations/intents/SummarizeContract.h'), 'utf8');
     const service = fs.readFileSync(path.join(root, 'core/integrations/intents/SummarizeIntentService.cpp'), 'utf8');
@@ -143,8 +171,9 @@ test('«Суть» and Aurora AI Hub agree on the cancellable intent contract', 
     assert.ok(!rpm.includes('Requires:   %{name} = %{version}-%{release}'));
     assert.ok(rpm.includes('%package -n ru.auroraaihub.sut'));
     assert.ok(rpm.includes('%define __requires_exclude ^libruntime-manager-qt5.*$'));
+    assert.match(appCmake, /foreach\(_size 86x86 108x108 128x128 172x172\)/);
+    assert.match(appCmake, /icons\/\$\{_size\}\/\$\{SUT_NAME\}\.png/);
     for (const size of ['86x86', '108x108', '128x128', '172x172']) {
-        assert.ok(appCmake.includes(size + '/ru.auroraaihub.aurora_ai_hub.png'));
         assert.ok(rpm.includes('hicolor/' + size + '/apps/ru.auroraaihub.sut.png'));
     }
 });

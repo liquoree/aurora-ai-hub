@@ -161,7 +161,7 @@ install(FILES ${PROJECT_NAME}.desktop
 )
 
 # дополнительные ресурсы для дерева проекта в aurora ide
-file(GLOB_RECURSE IconFiles "${CMAKE_CURRENT_SOURCE_DIR}/icons/*.png")
+file(GLOB_RECURSE IconFiles "${CMAKE_CURRENT_SOURCE_DIR}/icons/*.png" "${CMAKE_CURRENT_SOURCE_DIR}/icons/*.svg")
 
 add_custom_target(distfiles
     SOURCES

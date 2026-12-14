@@ -1,7 +1,10 @@
 #include "ModelMemory.h"
 
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QObject>
+#include <QStringList>
 #include <QtGlobal>
 #include <limits>
 
@@ -36,11 +39,69 @@ ModelMemory::Snapshot ModelMemory::parseMeminfo(const QByteArray &data)
     return valid(memory) ? memory : Snapshot();
 }
 
+ModelMemory::Snapshot ModelMemory::applyCgroupLimits(const Snapshot &host, qint64 limitBytes, qint64 usageBytes)
+{
+    if (!valid(host) || limitBytes <= 0 || usageBytes < 0) return host;
+    Snapshot effective;
+    effective.total = qMin(host.total, limitBytes);
+    effective.available = qMin(host.available, qMax(qint64(0), limitBytes - qMin(limitBytes, usageBytes)));
+    return valid(effective) ? effective : Snapshot();
+}
+
 ModelMemory::Snapshot ModelMemory::systemMemory()
 {
     QFile file(QStringLiteral("/proc/meminfo"));
     if (!file.open(QIODevice::ReadOnly)) return Snapshot();
-    return parseMeminfo(file.read(64 * 1024));
+    const Snapshot host = parseMeminfo(file.read(64 * 1024));
+    if (!valid(host)) return Snapshot();
+
+    QFile membership(QStringLiteral("/proc/self/cgroup"));
+    if (!membership.open(QIODevice::ReadOnly)) return host;
+    const QStringList groups = QString::fromLatin1(membership.read(64 * 1024)).split(QLatin1Char('\n'));
+    for (const QString &line : groups) {
+        const QStringList fields = line.split(QLatin1Char(':'));
+        if (fields.size() != 3) continue;
+        QString base;
+        QString limitName;
+        QString usageName;
+        if (fields.at(1).isEmpty()) {
+            base = QStringLiteral("/sys/fs/cgroup");
+            limitName = QStringLiteral("memory.max");
+            usageName = QStringLiteral("memory.current");
+        } else if (fields.at(1).split(QLatin1Char(',')).contains(QStringLiteral("memory"))) {
+            base = QStringLiteral("/sys/fs/cgroup/memory");
+            limitName = QStringLiteral("memory.limit_in_bytes");
+            usageName = QStringLiteral("memory.usage_in_bytes");
+        } else {
+            continue;
+        }
+
+        const QString normalizedBase = QDir::cleanPath(base);
+        const QString relative = fields.at(2).trimmed();
+        const QStringList pathParts = relative.split(QLatin1Char('/'), QString::SkipEmptyParts);
+        if (!relative.startsWith(QLatin1Char('/')) || pathParts.contains(QStringLiteral("."))
+                || pathParts.contains(QStringLiteral(".."))) return host;
+        const QString group = QDir::cleanPath(normalizedBase + relative);
+        if (group != normalizedBase && !group.startsWith(normalizedBase + QLatin1Char('/'))) return host;
+        Snapshot effective = host;
+        QString current = group;
+        while (current == normalizedBase || current.startsWith(normalizedBase + QLatin1Char('/'))) {
+            QFile limitFile(QDir(current).filePath(limitName));
+            QFile usageFile(QDir(current).filePath(usageName));
+            if (limitFile.open(QIODevice::ReadOnly)) {
+                bool limitOk = false;
+                bool usageOk = false;
+                const qint64 limit = QString::fromLatin1(limitFile.read(128)).trimmed().toLongLong(&limitOk);
+                const qint64 usage = usageFile.open(QIODevice::ReadOnly)
+                        ? QString::fromLatin1(usageFile.read(128)).trimmed().toLongLong(&usageOk) : 0;
+                if (limitOk) effective = applyCgroupLimits(effective, limit, usageOk ? usage : limit);
+            }
+            if (current == normalizedBase) break;
+            current = QFileInfo(current).dir().absolutePath();
+        }
+        return effective;
+    }
+    return host;
 }
 
 QString ModelMemory::deviceSummary(const Snapshot &memory)
@@ -77,8 +138,8 @@ QVariantMap ModelMemory::assess(qint64 fileBytes, const Snapshot &memory, int co
     const qint64 budget = qMin(memory.total - memory.total / 4, qMax(qint64(0), memory.available - reserve));
     const bool canStart = required <= budget;
     const bool fits = canStart && required <= budget - budget / 10 * 3;
-    const QString title = !canStart ? QObject::tr("Слишком большая для доступной RAM")
-                        : fits ? QObject::tr("Вероятно подходит") : QObject::tr("Мало запаса памяти");
+    const QString title = !canStart ? QObject::tr("Недостаточно RAM для запуска")
+                        : fits ? QObject::tr("Вероятно поместится по RAM") : QObject::tr("Мало запаса RAM");
     result.insert(QStringLiteral("status"), !canStart ? QStringLiteral("too_large")
                   : fits ? QStringLiteral("fits") : QStringLiteral("caution"));
     result.insert(QStringLiteral("title"), title);

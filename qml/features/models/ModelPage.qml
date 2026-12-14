@@ -14,6 +14,12 @@ Shared.AppPage {
         pageStack.push(Qt.resolvedUrl("../chat/ChatPage.qml"),
                        { hub: hub, modelId: modelId, chatId: id });
     }
+    function requestRemove() {
+        if (!currentModel) return;
+        removeRemorse.execute(qsTr("Удаление модели и её чатов"), function() {
+            if (hub.removeModel(modelId)) pageStack.pop();
+        });
+    }
     function primaryAction() {
         var model = currentModel;
         if (!model) return;
@@ -35,15 +41,6 @@ Shared.AppPage {
                 visible: page.currentModel && page.currentModel.installed
                 text: page.currentModel && page.currentModel.pinned ? qsTr("Открепить") : qsTr("Закрепить")
                 onClicked: page.hub.togglePin(page.modelId)
-            }
-            MenuItem {
-                visible: page.currentModel && page.currentModel.installed
-                text: qsTr("Удалить модель и её чаты")
-                onClicked: removeRemorse.execute(
-                    page.hub.isMock ? qsTr("Удаление демо-модели и её чатов")
-                                    : qsTr("Удаление импортированной модели"), function() {
-                    if (page.hub.removeModel(page.modelId)) pageStack.pop();
-                })
             }
         }
         Column {
@@ -219,6 +216,21 @@ Shared.AppPage {
             Shared.Notice {
                 visible: !page.hub.isMock && page.currentModel !== null
                 text: page.currentModel && page.currentModel.imported ? "SHA-256: " + page.currentModel.id : ""
+            }
+            Shared.ActionButton {
+                visible: page.currentModel && page.currentModel.installed
+                enabled: page.currentModel && (page.currentModel.runtime === "stopped"
+                          || page.currentModel.runtime === "error")
+                x: Style.AppStyle.horizontalPageMargin
+                width: parent.width - 2 * x
+                text: qsTr("Удалить модель и её чаты")
+                secondary: true
+                onClicked: page.requestRemove()
+            }
+            Shared.Notice {
+                visible: page.currentModel && page.currentModel.installed
+                         && page.currentModel.runtime !== "stopped" && page.currentModel.runtime !== "error"
+                text: qsTr("Остановите модель, чтобы удалить её.")
             }
             Column {
                 visible: page.currentModel && page.currentModel.installed

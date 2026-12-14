@@ -254,12 +254,16 @@ int main(int argc, char **argv)
         CHECK(catalog.downloadError().isEmpty());
         CHECK(manager.models().size() == 1);
         CHECK(manager.models().first().toMap().value("sourceName") == "model q4.gguf");
-        CHECK(manager.models().first().toMap().value("id")
-              == QString::fromLatin1(QCryptographicHash::hash(hub.gguf, QCryptographicHash::Sha256).toHex()));
+        const QString installedHash = QString::fromLatin1(QCryptographicHash::hash(hub.gguf, QCryptographicHash::Sha256).toHex());
+        CHECK(manager.models().first().toMap().value("id") == installedHash);
+        CHECK(catalog.files().first().toMap().value("installed").toBool());
         clean();
         CHECK(catalog.downloadFile(path));
         wait([&]() { return !catalog.downloading(); });
         CHECK(!catalog.downloadError().isEmpty() && manager.models().size() == 1);
+        CHECK(catalog.files().first().toMap().value("installed").toBool());
+        CHECK(manager.removeModel(installedHash));
+        CHECK(!catalog.files().first().toMap().value("installed").toBool());
         clean();
         qInfo() << "PASS catalog: search, metadata, filtering, limits, redirects, hash, size, GGUF, cancellation, import, duplicate, cleanup";
         return 0;

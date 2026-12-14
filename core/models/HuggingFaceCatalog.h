@@ -69,6 +69,7 @@ private:
     void startDownload(const QUrl &url);
     void readDownload();
     void finishDownload(const QString &error = QString());
+    void refreshInstalledFiles();
     bool safeTransport(const QUrl &url) const;
     ModelManager *m_manager;
     QString m_root;

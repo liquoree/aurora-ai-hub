@@ -99,8 +99,11 @@ Shared.AppPage {
                         }
                         Shared.ActionButton {
                             width: parent.width
-                            text: qsTr("Скачать")
-                            enabled: !page.catalog.downloading && !page.hub.manager.importing
+                            text: modelData.installed ? qsTr("На устройстве")
+                                  : page.catalog.downloading && page.catalog.downloadName.endsWith(" / " + modelData.path)
+                                    ? qsTr("Загрузка…") : qsTr("Скачать")
+                            enabled: !modelData.installed && !page.catalog.downloading && !page.hub.manager.importing
+                            secondary: modelData.installed
                             onClicked: page.requestDownload(modelData.path)
                         }
                     }

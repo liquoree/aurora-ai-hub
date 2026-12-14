@@ -59,6 +59,10 @@ int main(int argc, char **argv)
         CHECK(ModelMemory::parseMeminfo("MemTotal: -2 kB\nMemAvailable: 1 kB\n").total < 0);
         CHECK(ModelMemory::parseMeminfo("MemTotal: 4 GB\nMemAvailable: 3 GB\n").total < 0);
         CHECK(ModelMemory::parseMeminfo(QByteArray()).total < 0);
+        const ModelMemory::Snapshot cgroup = ModelMemory::applyCgroupLimits(memory, GiB, 3 * GiB / 4);
+        CHECK(cgroup.total == GiB && cgroup.available == GiB / 4);
+        CHECK(ModelMemory::applyCgroupLimits(memory, 0, GiB).total == memory.total);
+        CHECK(ModelMemory::assess(GiB / 2, cgroup).value("status") == "too_large");
         CHECK(ModelMemory::assess(24 * GiB, memory).value("status") == "too_large");
         CHECK(!ModelMemory::assess(24 * GiB, memory).value("canStart").toBool());
         const QVariantMap fits = ModelMemory::assess(GiB / 4, memory);

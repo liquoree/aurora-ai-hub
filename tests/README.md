@@ -27,6 +27,11 @@ qmltestrunner -input tests/qml -platform offscreen
 Нужны Qt 5, QtQuick и QtTest. Для headless-проверки может понадобиться `QT_QUICK_BACKEND=software`.
 В Windows Aurora SDK инструменты доступны в `C:/AuroraOS/bin/qmllive/`.
 
+Если после смены ветки Qt Creator/SFDK всё ещё упоминает архивную цель `smart_notes`, сначала
+обновите сгенерированный `.sfdk/spec` из текущего `rpm/ru.auroraaihub.aurora_ai_hub.spec`, затем
+выполните **Run CMake** для активного Aurora kit. Не удаляйте `CMakeLists.txt.user`: он хранит
+локальную конфигурацию kit. После повторной генерации проверьте список Ninja targets и состав RPM.
+
 ## Проверки ModelManager на Qt 5.6.3
 
 `modelmanager_check` использует только Qt Core и собирается опционально с

@@ -83,6 +83,10 @@ HuggingFaceCatalog::HuggingFaceCatalog(ModelManager *manager, const QString &dow
     connect(manager, &ModelManager::importChanged, this, [this]() {
         if (m_installing) emit downloadChanged();
     });
+    connect(manager, &ModelManager::modelsChanged, this, [this]() {
+        refreshInstalledFiles();
+        emit catalogChanged();
+    });
     connect(manager, &ModelManager::importFinished, this, [this](bool success, const QString &id) {
         if (!m_installing) return;
         finishDownload(success ? QString() : m_manager->errorText());
@@ -278,9 +282,28 @@ ModelMemory::Snapshot HuggingFaceCatalog::memorySnapshot() const
     return ModelMemory::systemMemory();
 }
 
+void HuggingFaceCatalog::refreshInstalledFiles()
+{
+    const QVariantList installed = m_manager->models();
+    for (QVariant &value : m_files) {
+        QVariantMap file = value.toMap();
+        const QString hash = file.value(QStringLiteral("sha256")).toString();
+        bool present = false;
+        for (const QVariant &entry : installed) {
+            if (entry.toMap().value(QStringLiteral("id")).toString().compare(hash, Qt::CaseInsensitive) == 0) {
+                present = true;
+                break;
+            }
+        }
+        file.insert(QStringLiteral("installed"), present);
+        value = file;
+    }
+}
+
 void HuggingFaceCatalog::refreshMemory()
 {
     m_memory = memorySnapshot();
+    refreshInstalledFiles();
     for (QVariant &value : m_files) {
         QVariantMap file = value.toMap();
         file.insert(QStringLiteral("memory"), ModelMemory::assess(file.value(QStringLiteral("sizeBytes")).toString().toLongLong(), m_memory));
@@ -313,6 +336,14 @@ bool HuggingFaceCatalog::downloadFile(const QString &path, bool confirmMemoryRis
     for (const QVariant &file : m_files)
         if (file.toMap().value(QStringLiteral("path")).toString() == path) selected = file.toMap();
     if (selected.isEmpty() || m_loading || !m_error.isEmpty() || !validHash(m_revision, 40)) return false;
+    const QString selectedHash = selected.value(QStringLiteral("sha256")).toString();
+    for (const QVariant &entry : m_manager->models()) {
+        if (entry.toMap().value(QStringLiteral("id")).toString().compare(selectedHash, Qt::CaseInsensitive) == 0) {
+            m_downloadError = tr("Эта модель уже есть на устройстве.");
+            emit downloadChanged();
+            return false;
+        }
+    }
     const QVariantMap assessment = assessFile(path);
     if (assessment.value(QStringLiteral("requiresConfirmation")).toBool() && !confirmMemoryRisk) {
         m_downloadError = assessment.value(QStringLiteral("description")).toString()
