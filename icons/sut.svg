@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="86" height="86" viewBox="0 0 86 86">
+  <defs>
+    <linearGradient id="sut-background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#55e0ba"/>
+      <stop offset="1" stop-color="#087c91"/>
+    </linearGradient>
+  </defs>
+  <rect width="86" height="86" fill="url(#sut-background)"/>
+  <path d="M25 14h25l13 13v44H25z" fill="#fff"/>
+  <path d="M50 14v14h13" fill="none" stroke="#087c91" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M33 37h22M33 45h18M33 53h13" fill="none" stroke="#159c9a" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M43 59v9m-5-5 5 5 5-5" fill="none" stroke="#087c91" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

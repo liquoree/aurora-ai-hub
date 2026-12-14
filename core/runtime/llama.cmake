@@ -14,14 +14,20 @@ else()
     if(AURORA_LLAMA_ARCHIVE)
         set(_llama_url "${AURORA_LLAMA_ARCHIVE}")
     endif()
-    set(_llama_toolchain)
+    set(_llama_cmake_args)
     if(CMAKE_TOOLCHAIN_FILE)
-        list(APPEND _llama_toolchain "-DCMAKE_TOOLCHAIN_FILE:FILEPATH=${CMAKE_TOOLCHAIN_FILE}")
+        list(APPEND _llama_cmake_args "-DCMAKE_TOOLCHAIN_FILE:FILEPATH=${CMAKE_TOOLCHAIN_FILE}")
+    endif()
+    if(CMAKE_AR)
+        list(APPEND _llama_cmake_args "-DCMAKE_AR:FILEPATH=${CMAKE_AR}")
+    endif()
+    if(CMAKE_RANLIB)
+        list(APPEND _llama_cmake_args "-DCMAKE_RANLIB:FILEPATH=${CMAKE_RANLIB}")
     endif()
     ExternalProject_Add(aurora_llama
         URL "${_llama_url}" URL_HASH "SHA256=${_llama_hash}"
         PREFIX "${CMAKE_BINARY_DIR}/llama-runtime"
-        CMAKE_ARGS ${_llama_toolchain} -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF
+        CMAKE_ARGS ${_llama_cmake_args} -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF
             -DGGML_NATIVE=OFF -DGGML_AVX=OFF -DGGML_AVX2=OFF -DGGML_BMI2=OFF
             -DGGML_SSE42=OFF -DGGML_FMA=OFF -DGGML_F16C=OFF -DGGML_OPENMP=OFF -DGGML_CCACHE=OFF
             -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF
@@ -36,7 +42,8 @@ endif()
 add_custom_target(aurora_runtime_package ALL
     COMMAND "${CMAKE_COMMAND}" -E copy "${_llama_binary}" "${CMAKE_BINARY_DIR}/llama-server-packaged"
     COMMAND "${CMAKE_STRIP}" --strip-unneeded "${CMAKE_BINARY_DIR}/llama-server-packaged"
-    BYPRODUCTS "${CMAKE_BINARY_DIR}/llama-server-packaged")
+    BYPRODUCTS "${CMAKE_BINARY_DIR}/llama-server-packaged"
+    VERBATIM)
 if(TARGET aurora_llama)
     add_dependencies(aurora_runtime_package aurora_llama)
 endif()

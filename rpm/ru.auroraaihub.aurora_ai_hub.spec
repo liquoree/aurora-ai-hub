@@ -6,7 +6,7 @@
 Name:       ru.auroraaihub.aurora_ai_hub
 Summary:    Локальная платформа для работы с ИИ-моделями
 Version:    0.1
-Release:    13
+Release:    14
 License:    BSD-3-Clause and BSD-2-Clause and MIT
 URL:        https://auroraos.ru
 Source0:    %{name}-%{version}.tar.bz2
@@ -24,7 +24,7 @@ BuildRequires:  pkgconfig(runtime-manager-qt5)
 Интерфейс управления локальными ИИ-моделями для ОС Аврора.
 Поддерживаются импорт локальных GGUF и постоянный список моделей.
 Есть локальный llama-server, потоковый чат с историей SQLite.
-Скачивание моделей не подключено.
+Есть каталог Hugging Face, скачивание GGUF и предварительная защита RAM.
 
 %package -n ru.auroraaihub.sut
 Summary:    Офлайн-сокращение текста через Aurora AI Hub
@@ -37,7 +37,7 @@ Requires:   sailfishsilica-qt5 >= 0.10.9
 %autosetup
 
 %build
-/usr/bin/cmake -DCMAKE_VERBOSE_MAKEFILE=ON -DCMAKE_INSTALL_PREFIX:PATH=%{_prefix} -DCMAKE_SKIP_RPATH:BOOL=ON -DBUILD_SHARED_LIBS:BOOL=ON -GNinja -S ../.. -B .
+/usr/bin/cmake -DCMAKE_VERBOSE_MAKEFILE=ON -DCMAKE_INSTALL_PREFIX:PATH=%{_prefix} -DCMAKE_SKIP_RPATH:BOOL=ON -DBUILD_SHARED_LIBS:BOOL=ON -DCMAKE_MAKE_PROGRAM:FILEPATH=/usr/bin/ninja -GNinja -S ../.. -B .
 %ninja_build
 
 %install
@@ -63,6 +63,9 @@ Requires:   sailfishsilica-qt5 >= 0.10.9
 %{_datadir}/icons/hicolor/172x172/apps/ru.auroraaihub.sut.png
 
 %changelog
+* Mon Dec 14 2026 Aurora AI Hub contributors - 0.1-14
+- add Hugging Face GGUF catalog, verified downloads and device RAM checks
+
 * Thu Dec 10 2026 Aurora AI Hub contributors - 0.1-13
 - suppress the Hub window when Aurora starts the Intent handler without a GUI
 - remove obsolete AI Notes RPM artifacts and stale install records

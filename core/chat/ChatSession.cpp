@@ -90,10 +90,14 @@ QString ChatSession::errorText() const
 
 QVariantMap ChatSession::snapshot() const
 {
+    const ModelMemory::Snapshot deviceMemory = ModelMemory::systemMemory();
     QVariantList models = m_models->models();
     for (QVariant &entry : models) {
         QVariantMap row = entry.toMap();
         const QString id = row.value(QStringLiteral("id")).toString();
+        const QVariantMap memory = ModelMemory::assess(row.value(QStringLiteral("sizeBytes")).toString().toLongLong(), deviceMemory);
+        row.insert(QStringLiteral("memory"), memory.value(QStringLiteral("estimateText")));
+        row.insert(QStringLiteral("memoryAssessment"), memory);
         const QString state = m_modelErrors.contains(id) ? QStringLiteral("error")
                 : id == m_pendingStart ? QStringLiteral("checking")
                 : id == m_runtime->modelId() ? m_runtime->state() : QStringLiteral("stopped");

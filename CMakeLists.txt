@@ -27,8 +27,12 @@ set(SOURCES
     src/main.cpp
     core/models/ModelManager.h
     core/models/ModelManager.cpp
+    core/models/HuggingFaceCatalog.h
+    core/models/HuggingFaceCatalog.cpp
     core/runtime/RuntimeManager.h
     core/runtime/RuntimeManager.cpp
+    core/runtime/ModelMemory.h
+    core/runtime/ModelMemory.cpp
     core/inference/AiClient.h
     core/inference/AiClient.cpp
     core/chat/ChatStore.h
@@ -42,6 +46,9 @@ set(SOURCES
     qml/cover/DefaultCoverPage.qml
 
     qml/features/catalog/CatalogBrowser.qml
+    qml/features/catalog/CatalogModelPage.qml
+    qml/features/catalog/DownloadStatus.qml
+    qml/features/catalog/MemoryWarningDialog.qml
     qml/features/chat/ChatComposer.qml
     qml/features/chat/ChatPage.qml
     qml/features/chat/ChatView.qml
@@ -77,12 +84,24 @@ if(BUILD_MODEL_TESTS)
     add_test(NAME modelmanager COMMAND modelmanager_check)
 endif()
 
+option(BUILD_CATALOG_TESTS "Build Hugging Face catalog checks" OFF)
+if(BUILD_CATALOG_TESTS)
+    enable_testing()
+    add_executable(catalog_check tests/unit/catalog-check.cpp
+        core/runtime/ModelMemory.cpp core/runtime/ModelMemory.h
+        core/models/HuggingFaceCatalog.cpp core/models/HuggingFaceCatalog.h
+        core/models/ModelManager.cpp core/models/ModelManager.h)
+    target_link_libraries(catalog_check Qt5::Core Qt5::Network)
+    add_test(NAME catalog COMMAND catalog_check)
+endif()
+
 option(BUILD_LOCAL_CHAT_TESTS "Build local runtime and chat checks" OFF)
 if(BUILD_LOCAL_CHAT_TESTS)
     enable_testing()
     add_executable(local_chat_check tests/unit/local-chat-check.cpp
         core/models/ModelManager.cpp core/models/ModelManager.h
         core/runtime/RuntimeManager.cpp core/runtime/RuntimeManager.h
+        core/runtime/ModelMemory.cpp core/runtime/ModelMemory.h
         core/inference/AiClient.cpp core/inference/AiClient.h
         core/chat/ChatStore.cpp core/chat/ChatStore.h
         core/chat/ChatSession.cpp core/chat/ChatSession.h)
@@ -142,7 +161,7 @@ install(FILES ${PROJECT_NAME}.desktop
 )
 
 # дополнительные ресурсы для дерева проекта в aurora ide
-file(GLOB_RECURSE IconFiles "${CMAKE_CURRENT_SOURCE_DIR}/icons/*.png")
+file(GLOB_RECURSE IconFiles "${CMAKE_CURRENT_SOURCE_DIR}/icons/*.png" "${CMAKE_CURRENT_SOURCE_DIR}/icons/*.svg")
 
 add_custom_target(distfiles
     SOURCES

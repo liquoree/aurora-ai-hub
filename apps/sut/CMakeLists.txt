@@ -34,11 +34,7 @@ install(FILES
     ../../qml/shared/components/ScreenHeader.qml
     ../../qml/shared/components/Surface.qml
     DESTINATION share/${SUT_NAME}/qml/shared/components)
-install(FILES ../../icons/86x86/ru.auroraaihub.aurora_ai_hub.png
-    DESTINATION share/icons/hicolor/86x86/apps RENAME ${SUT_NAME}.png)
-install(FILES ../../icons/108x108/ru.auroraaihub.aurora_ai_hub.png
-    DESTINATION share/icons/hicolor/108x108/apps RENAME ${SUT_NAME}.png)
-install(FILES ../../icons/128x128/ru.auroraaihub.aurora_ai_hub.png
-    DESTINATION share/icons/hicolor/128x128/apps RENAME ${SUT_NAME}.png)
-install(FILES ../../icons/172x172/ru.auroraaihub.aurora_ai_hub.png
-    DESTINATION share/icons/hicolor/172x172/apps RENAME ${SUT_NAME}.png)
+foreach(_size 86x86 108x108 128x128 172x172)
+    install(FILES ../../icons/${_size}/${SUT_NAME}.png
+        DESTINATION share/icons/hicolor/${_size}/apps)
+endforeach()

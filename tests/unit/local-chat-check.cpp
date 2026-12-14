@@ -22,6 +22,19 @@
 #endif
 
 namespace {
+class LowMemoryRuntime : public LlamaRuntimeManager
+{
+public:
+    using LlamaRuntimeManager::LlamaRuntimeManager;
+protected:
+    ModelMemory::Snapshot memorySnapshot() const override {
+        ModelMemory::Snapshot memory;
+        memory.total = qint64(4) * 1024 * 1024 * 1024;
+        memory.available = 128 * 1024 * 1024;
+        return memory;
+    }
+};
+
 void check(bool value, const char *expression, int line)
 {
     if (!value) throw std::runtime_error(QString("line %1: %2").arg(line).arg(expression).toStdString());
@@ -281,6 +294,22 @@ int main(int argc, char **argv)
     run("missing executable reports error", [&]() {
         LlamaRuntimeManager runtime("/no/such/llama-server");
         CHECK(!runtime.start("model", "/no/model")); CHECK(runtime.state() == "error");
+    });
+    run("chat auto-start cannot bypass the RAM guard", [&]() {
+        QTemporaryDir directory;
+        const QString path = directory.path() + "/test.gguf";
+        QFile file(path); CHECK(file.open(QIODevice::WriteOnly)); file.write(fixture()); file.close();
+        ModelManager models(directory.path() + "/models");
+        const QString id = import(models, path);
+        ChatStore store(directory.path() + "/chats.sqlite");
+        LowMemoryRuntime runtime(app.applicationFilePath());
+        ChatSession hub(&models, &runtime, &store);
+        const QString chatId = hub.createChat(id);
+        CHECK(!chatId.isEmpty() && hub.sendMessage(chatId, "hello"));
+        wait([&]() { return hub.generatingChatId().isEmpty(); });
+        CHECK(runtime.processId() == 0 && runtime.state() == "error");
+        CHECK(!hub.errorText().isEmpty());
+        CHECK(chat(hub, chatId).value("messages").toList().last().toMap().value("status") == "failed");
     });
     run("server crash during startup reports error", [&]() {
         QTemporaryDir directory;

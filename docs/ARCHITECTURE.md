@@ -36,7 +36,7 @@ qml/
   icons/                      ресурсы внутри интерфейса
 apps/sut/                     отдельное приложение-клиент и его CMake-цель/RPM
 core/
-  models/                     локальный импорт GGUF, постоянный индекс и файлы
+  models/                     локальный импорт GGUF, индекс, каталог Hugging Face и скачивание
   runtime/                    процесс llama-server и его сборка
   inference/                  HTTP/SSE-клиент
   chat/                       SQLite и координация сервисов
@@ -62,6 +62,9 @@ translations/                 каталоги Qt Linguist
 | Карточка управления моделью и её чаты | `qml/features/models/ModelPage.qml` |
 | Список установленных моделей | `qml/features/models/InstalledModels.qml` |
 | Список каталога | `qml/features/catalog/CatalogBrowser.qml` |
+| Файлы репозитория и загрузка | `qml/features/catalog/CatalogModelPage.qml`, `DownloadStatus.qml` |
+| Поиск Hugging Face, метаданные и HTTPS-загрузка | `core/models/HuggingFaceCatalog.*` |
+| Общая оценка RAM и защита запуска | `core/runtime/ModelMemory.*`, `RuntimeManager.*` |
 | Диалог, сообщения, автопрокрутка | `qml/features/chat/ChatView.qml` |
 | Поле ввода и отправка/остановка | `qml/features/chat/ChatComposer.qml` |
 | Настройки | `qml/features/settings/SettingsPage.qml` |
@@ -98,6 +101,12 @@ LlamaRuntimeManager управляет отдельным процессом. Ai
 контекст и читает SSE. ChatSession связывает сервисы и публикует снимок состояния для ModelHub.
 Сервисы создаются в main.cpp; страницы получают один адаптер и не выполняют системный ввод/вывод.
 История принадлежит приложению, модель чата не меняется. Подробнее — [LOCAL_CHAT](LOCAL_CHAT.md).
+
+HuggingFaceCatalog создаётся рядом с ModelManager и передаётся в ModelHub. Он запрашивает публичный
+Hub API, скачивает один GGUF во временный каталог, проверяет размер и SHA-256 и вызывает существующий
+локальный импорт. Формат индекса, ChatSession и Intent API не изменены. [Контракт каталога](HUGGING_FACE.md).
+ModelMemory читает RAM в C++; каталог использует его для оценки и подтверждения риска, runtime —
+для независимой блокировки запуска. Страницы не определяют характеристики устройства самостоятельно.
 
 ## Приложение «Суть» и межприложенческий API
 

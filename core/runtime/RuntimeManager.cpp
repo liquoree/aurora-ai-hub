@@ -87,13 +87,19 @@ bool LlamaRuntimeManager::start(const QString &id, const QString &path)
     m_error.clear();
     m_hasTemplate = false;
     m_healthy = false;
-    m_contextSize = 2048;
+    m_contextSize = ModelMemory::ContextTokens;
     m_log.clear();
     if (!QFileInfo(m_binary).isExecutable()) {
         fail(tr("Бинарник llama-server отсутствует или недоступен. Установите полный RPM приложения."));
         return false;
     }
     if (!QFileInfo(path).isFile()) { fail(tr("Файл модели отсутствует.")); return false; }
+    const QVariantMap memory = ModelMemory::assess(QFileInfo(path).size(), memorySnapshot(), m_contextSize);
+    if (!memory.value(QStringLiteral("canStart")).toBool()) {
+        fail(tr("Запуск заблокирован для защиты памяти устройства. ")
+             + memory.value(QStringLiteral("description")).toString());
+        return false;
+    }
     QTcpServer reservation;
     if (!reservation.listen(QHostAddress::LocalHost, 0)) {
         fail(tr("Не удалось выделить локальный порт.")); return false;
@@ -117,6 +123,11 @@ bool LlamaRuntimeManager::start(const QString &id, const QString &path)
     m_deadline.start(120000);
     m_process.start();
     return true;
+}
+
+ModelMemory::Snapshot LlamaRuntimeManager::memorySnapshot() const
+{
+    return ModelMemory::systemMemory();
 }
 
 void LlamaRuntimeManager::probe()

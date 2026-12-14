@@ -6,6 +6,7 @@
 #include <QProcess>
 #include <QTimer>
 #include <QUrl>
+#include "ModelMemory.h"
 
 class QNetworkReply;
 
@@ -42,6 +43,8 @@ public:
     void stop();
 signals:
     void changed();
+protected:
+    virtual ModelMemory::Snapshot memorySnapshot() const;
 private:
     void probe();
     void fail(const QString &message);
@@ -55,5 +58,5 @@ private:
     QTimer m_poll, m_deadline, m_killTimer;
     bool m_hasTemplate = false;
     bool m_healthy = false;
-    int m_contextSize = 2048;
+    int m_contextSize = ModelMemory::ContextTokens;
 };
