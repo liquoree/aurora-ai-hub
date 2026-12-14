@@ -64,6 +64,7 @@ translations/                 каталоги Qt Linguist
 | Список каталога | `qml/features/catalog/CatalogBrowser.qml` |
 | Файлы репозитория и загрузка | `qml/features/catalog/CatalogModelPage.qml`, `DownloadStatus.qml` |
 | Поиск Hugging Face, метаданные и HTTPS-загрузка | `core/models/HuggingFaceCatalog.*` |
+| Общая оценка RAM и защита запуска | `core/runtime/ModelMemory.*`, `RuntimeManager.*` |
 | Диалог, сообщения, автопрокрутка | `qml/features/chat/ChatView.qml` |
 | Поле ввода и отправка/остановка | `qml/features/chat/ChatComposer.qml` |
 | Настройки | `qml/features/settings/SettingsPage.qml` |
@@ -104,6 +105,8 @@ LlamaRuntimeManager управляет отдельным процессом. Ai
 HuggingFaceCatalog создаётся рядом с ModelManager и передаётся в ModelHub. Он запрашивает публичный
 Hub API, скачивает один GGUF во временный каталог, проверяет размер и SHA-256 и вызывает существующий
 локальный импорт. Формат индекса, ChatSession и Intent API не изменены. [Контракт каталога](HUGGING_FACE.md).
+ModelMemory читает RAM в C++; каталог использует его для оценки и подтверждения риска, runtime —
+для независимой блокировки запуска. Страницы не определяют характеристики устройства самостоятельно.
 
 ## Приложение «Суть» и межприложенческий API
 

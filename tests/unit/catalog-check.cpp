@@ -15,6 +15,15 @@
 #include <stdexcept>
 
 namespace {
+class TestCatalog : public HuggingFaceCatalog
+{
+public:
+    using HuggingFaceCatalog::HuggingFaceCatalog;
+    ModelMemory::Snapshot memory;
+protected:
+    ModelMemory::Snapshot memorySnapshot() const override { return memory; }
+};
+
 void check(bool value, int line)
 {
     if (!value) throw std::runtime_error(QString("check failed at line %1").arg(line).toStdString());
@@ -146,7 +155,9 @@ int main(int argc, char **argv)
         Hub hub;
         const QString downloads = root.path() + "/downloads";
         CHECK(QDir().mkpath(downloads + "/hf-stale"));
-        HuggingFaceCatalog catalog(&manager, downloads, hub.endpoint());
+        TestCatalog catalog(&manager, downloads, hub.endpoint());
+        catalog.memory.total = qint64(8) * 1024 * 1024 * 1024;
+        catalog.memory.available = qint64(6) * 1024 * 1024 * 1024;
         CHECK(!QDir(downloads + "/hf-stale").exists());
         const auto clean = [&]() { CHECK(QDir(downloads).entryList({"hf-*"}, QDir::Dirs).isEmpty()); };
         qInfo() << "catalog: search replacement and redirects";
@@ -178,11 +189,35 @@ int main(int argc, char **argv)
             CHECK(catalog.license() == "apache-2.0");
         };
         const QString path = "nested/model q4.gguf";
+        qInfo() << "catalog: RAM confirmation, fresh assessment and one-time override";
+        hub.mode = "slow";
+        load();
+        CHECK(catalog.files().first().toMap().value("memory").toMap().value("status") == "fits");
+        const ModelMemory::Snapshot normal = catalog.memory;
+        catalog.memory.total = qint64(1024) * 1024 * 1024;
+        catalog.memory.available = 128 * 1024 * 1024;
+        CHECK(catalog.assessFile(path).value("status") == "too_large");
+        const QByteArray beforeDownload = hub.lastTarget;
+        CHECK(!catalog.downloadFile(path));
+        CHECK(!catalog.downloading() && hub.lastTarget == beforeDownload);
+        clean();
+        CHECK(catalog.downloadFile(path, true));
+        wait([&]() { return catalog.progress() > 0; });
+        catalog.cancelDownload();
+        CHECK(!catalog.downloadFile(path));
+        catalog.memory = ModelMemory::Snapshot();
+        catalog.refreshMemory();
+        CHECK(catalog.assessFile(path).value("status") == "unknown");
+        CHECK(!catalog.downloadFile(path));
+        CHECK(catalog.downloadFile(path, true));
+        catalog.cancelDownload();
+        clean();
+        catalog.memory = normal;
         for (const QString &mode : QStringList{"space", "hash", "size", "overflow", "403", "redirect", "header"}) {
             qInfo() << "catalog: download" << mode;
             hub.mode = mode;
             load();
-            const bool started = catalog.downloadFile(path);
+            const bool started = catalog.downloadFile(path, mode == "space");
             CHECK(started == (mode != "space"));
             wait([&]() { return !catalog.downloading(); });
             CHECK(!catalog.downloadError().isEmpty());

@@ -9,6 +9,17 @@ Shared.AppPage {
     property string repositoryId
     readonly property var catalog: hub.catalog
     Component.onCompleted: catalog.loadFiles(repositoryId)
+    onStatusChanged: { if (status === PageStatus.Active) catalog.refreshMemory(); }
+
+    function requestDownload(path) {
+        var assessment = catalog.assessFile(path);
+        if (assessment.requiresConfirmation) {
+            pageStack.push(Qt.resolvedUrl("MemoryWarningDialog.qml"),
+                           { catalog: catalog, filePath: path, assessment: assessment });
+        } else {
+            catalog.downloadFile(path);
+        }
+    }
 
     SilicaFlickable {
         anchors.fill: parent
@@ -26,6 +37,7 @@ Shared.AppPage {
             Shared.Notice {
                 text: qsTr("Выберите один вариант GGUF. Размер файла не равен требуемой RAM; совместимость определится при запуске. Модели из нескольких частей пока не поддерживаются.")
             }
+            Shared.Notice { text: page.catalog.deviceMemory }
             Shared.Notice {
                 text: qsTr("Лицензия: %1").arg(page.catalog.license || qsTr("не указана"))
             }
@@ -77,11 +89,19 @@ Shared.AppPage {
                             font.pixelSize: Style.AppStyle.fontSizeExtraSmall
                             color: Style.AppStyle.secondary
                         }
+                        Label {
+                            width: parent.width
+                            text: modelData.memory.title + " · " + modelData.memory.estimateText
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            font.pixelSize: Style.AppStyle.fontSizeExtraSmall
+                            color: modelData.memory.status === "too_large" ? Style.AppStyle.negative : Style.AppStyle.secondary
+                        }
                         Shared.ActionButton {
                             width: parent.width
                             text: qsTr("Скачать")
                             enabled: !page.catalog.downloading && !page.hub.manager.importing
-                            onClicked: page.catalog.downloadFile(modelData.path)
+                            onClicked: page.requestDownload(modelData.path)
                         }
                     }
                 }

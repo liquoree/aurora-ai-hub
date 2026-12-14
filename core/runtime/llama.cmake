@@ -36,7 +36,8 @@ endif()
 add_custom_target(aurora_runtime_package ALL
     COMMAND "${CMAKE_COMMAND}" -E copy "${_llama_binary}" "${CMAKE_BINARY_DIR}/llama-server-packaged"
     COMMAND "${CMAKE_STRIP}" --strip-unneeded "${CMAKE_BINARY_DIR}/llama-server-packaged"
-    BYPRODUCTS "${CMAKE_BINARY_DIR}/llama-server-packaged")
+    BYPRODUCTS "${CMAKE_BINARY_DIR}/llama-server-packaged"
+    VERBATIM)
 if(TARGET aurora_llama)
     add_dependencies(aurora_runtime_package aurora_llama)
 endif()

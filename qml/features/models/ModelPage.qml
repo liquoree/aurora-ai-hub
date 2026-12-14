@@ -197,6 +197,13 @@ Shared.AppPage {
                 }
             }
             Shared.Notice {
+                visible: !page.hub.isMock && page.currentModel && page.currentModel.memoryAssessment
+                         && page.currentModel.runtime !== "running" && page.currentModel.runtime !== "starting"
+                         && page.currentModel.runtime !== "checking"
+                text: page.currentModel && page.currentModel.memoryAssessment
+                      ? page.currentModel.memoryAssessment.description : ""
+            }
+            Shared.Notice {
                 text: page.hub.isMock ? qsTr("Демо · характеристики и работа модели имитируются")
                                      : qsTr("Модель работает на устройстве. История чатов сохраняется в приложении.")
             }

@@ -11,6 +11,7 @@
 #include <QTemporaryDir>
 #include <QLockFile>
 #include <memory>
+#include "../runtime/ModelMemory.h"
 
 class ModelManager;
 class QNetworkReply;
@@ -30,6 +31,7 @@ class HuggingFaceCatalog : public QObject
     Q_PROPERTY(QString downloadName READ downloadName NOTIFY downloadChanged)
     Q_PROPERTY(QString downloadError READ downloadError NOTIFY downloadChanged)
     Q_PROPERTY(QString statusText READ statusText NOTIFY downloadChanged)
+    Q_PROPERTY(QString deviceMemory READ deviceMemory NOTIFY catalogChanged)
 public:
     explicit HuggingFaceCatalog(ModelManager *manager, QObject *parent = nullptr);
     HuggingFaceCatalog(ModelManager *manager, const QString &downloadRoot,
@@ -48,14 +50,19 @@ public:
     QString downloadName() const { return m_downloadName; }
     QString downloadError() const { return m_downloadError; }
     QString statusText() const { return m_status; }
+    QString deviceMemory() const { return ModelMemory::deviceSummary(m_memory); }
     Q_INVOKABLE void search(const QString &query = QString());
     Q_INVOKABLE void loadFiles(const QString &repository);
-    Q_INVOKABLE bool downloadFile(const QString &path);
+    Q_INVOKABLE bool downloadFile(const QString &path, bool confirmMemoryRisk = false);
+    Q_INVOKABLE QVariantMap assessFile(const QString &path) const;
+    Q_INVOKABLE void refreshMemory();
     Q_INVOKABLE void cancelDownload();
 signals:
     void catalogChanged();
     void downloadChanged();
     void installed(const QString &id);
+protected:
+    virtual ModelMemory::Snapshot memorySnapshot() const;
 private:
     void requestMetadata(const QUrl &url, bool details, int redirects = 0);
     void stopMetadata();
@@ -80,4 +87,5 @@ private:
     QString m_downloadName, m_downloadError, m_status, m_expectedHash;
     qint64 m_expectedSize = 0, m_received = 0;
     int m_redirects = 0;
+    ModelMemory::Snapshot m_memory;
 };

@@ -268,12 +268,38 @@ void HuggingFaceCatalog::requestMetadata(const QUrl &url, bool details, int redi
                 });
             }
         }
-        emit catalogChanged();
+        refreshMemory();
     });
     emit catalogChanged();
 }
 
-bool HuggingFaceCatalog::downloadFile(const QString &path)
+ModelMemory::Snapshot HuggingFaceCatalog::memorySnapshot() const
+{
+    return ModelMemory::systemMemory();
+}
+
+void HuggingFaceCatalog::refreshMemory()
+{
+    m_memory = memorySnapshot();
+    for (QVariant &value : m_files) {
+        QVariantMap file = value.toMap();
+        file.insert(QStringLiteral("memory"), ModelMemory::assess(file.value(QStringLiteral("sizeBytes")).toString().toLongLong(), m_memory));
+        value = file;
+    }
+    emit catalogChanged();
+}
+
+QVariantMap HuggingFaceCatalog::assessFile(const QString &path) const
+{
+    for (const QVariant &value : m_files) {
+        const QVariantMap file = value.toMap();
+        if (file.value(QStringLiteral("path")).toString() == path)
+            return ModelMemory::assess(file.value(QStringLiteral("sizeBytes")).toString().toLongLong(), memorySnapshot());
+    }
+    return QVariantMap();
+}
+
+bool HuggingFaceCatalog::downloadFile(const QString &path, bool confirmMemoryRisk)
 {
     if (downloading()) return false;
     m_downloadError.clear();
@@ -287,6 +313,13 @@ bool HuggingFaceCatalog::downloadFile(const QString &path)
     for (const QVariant &file : m_files)
         if (file.toMap().value(QStringLiteral("path")).toString() == path) selected = file.toMap();
     if (selected.isEmpty() || m_loading || !m_error.isEmpty() || !validHash(m_revision, 40)) return false;
+    const QVariantMap assessment = assessFile(path);
+    if (assessment.value(QStringLiteral("requiresConfirmation")).toBool() && !confirmMemoryRisk) {
+        m_downloadError = assessment.value(QStringLiteral("description")).toString()
+                + tr(" Подтвердите скачивание с риском нехватки памяти.");
+        emit downloadChanged();
+        return false;
+    }
     m_expectedSize = selected.value(QStringLiteral("sizeBytes")).toString().toLongLong();
     const QStorageInfo storage(m_root);
     if (!storage.isValid() || !storage.isReady() || storage.bytesAvailable() < 2 * m_expectedSize + 1024 * 1024) {
