@@ -5,6 +5,7 @@ Item {
     id: hub
     visible: false
     property var manager
+    property var catalog: null
     property var session: null
     property bool demoMode: false
     readonly property string systemPrompt: session ? session.systemPrompt : ""

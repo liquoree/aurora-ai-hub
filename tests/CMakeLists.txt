@@ -18,3 +18,9 @@ add_executable(local_chat_check unit/local-chat-check.cpp
     ${core}/chat/ChatSession.cpp ${core}/chat/ChatSession.h)
 target_link_libraries(local_chat_check Qt5::Core Qt5::Network Qt5::Sql)
 add_test(NAME local_chat COMMAND local_chat_check)
+
+add_executable(catalog_check unit/catalog-check.cpp
+    ${core}/models/HuggingFaceCatalog.cpp ${core}/models/HuggingFaceCatalog.h
+    ${core}/models/ModelManager.cpp ${core}/models/ModelManager.h)
+target_link_libraries(catalog_check Qt5::Core Qt5::Network)
+add_test(NAME catalog COMMAND catalog_check)

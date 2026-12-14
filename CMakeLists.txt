@@ -27,6 +27,8 @@ set(SOURCES
     src/main.cpp
     core/models/ModelManager.h
     core/models/ModelManager.cpp
+    core/models/HuggingFaceCatalog.h
+    core/models/HuggingFaceCatalog.cpp
     core/runtime/RuntimeManager.h
     core/runtime/RuntimeManager.cpp
     core/inference/AiClient.h
@@ -42,6 +44,8 @@ set(SOURCES
     qml/cover/DefaultCoverPage.qml
 
     qml/features/catalog/CatalogBrowser.qml
+    qml/features/catalog/CatalogModelPage.qml
+    qml/features/catalog/DownloadStatus.qml
     qml/features/chat/ChatComposer.qml
     qml/features/chat/ChatPage.qml
     qml/features/chat/ChatView.qml
@@ -75,6 +79,16 @@ if(BUILD_MODEL_TESTS)
     add_executable(modelmanager_check tests/unit/modelmanager-check.cpp core/models/ModelManager.cpp core/models/ModelManager.h)
     target_link_libraries(modelmanager_check Qt5::Core)
     add_test(NAME modelmanager COMMAND modelmanager_check)
+endif()
+
+option(BUILD_CATALOG_TESTS "Build Hugging Face catalog checks" OFF)
+if(BUILD_CATALOG_TESTS)
+    enable_testing()
+    add_executable(catalog_check tests/unit/catalog-check.cpp
+        core/models/HuggingFaceCatalog.cpp core/models/HuggingFaceCatalog.h
+        core/models/ModelManager.cpp core/models/ModelManager.h)
+    target_link_libraries(catalog_check Qt5::Core Qt5::Network)
+    add_test(NAME catalog COMMAND catalog_check)
 endif()
 
 option(BUILD_LOCAL_CHAT_TESTS "Build local runtime and chat checks" OFF)
