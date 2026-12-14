@@ -258,9 +258,9 @@ int main(int argc, char **argv)
         CHECK(manager.models().first().toMap().value("id") == installedHash);
         CHECK(catalog.files().first().toMap().value("installed").toBool());
         clean();
-        CHECK(catalog.downloadFile(path));
-        wait([&]() { return !catalog.downloading(); });
-        CHECK(!catalog.downloadError().isEmpty() && manager.models().size() == 1);
+        CHECK(!catalog.downloadFile(path));
+        CHECK(catalog.downloadError().contains(QStringLiteral("уже есть на устройстве")));
+        CHECK(manager.models().size() == 1);
         CHECK(catalog.files().first().toMap().value("installed").toBool());
         CHECK(manager.removeModel(installedHash));
         CHECK(!catalog.files().first().toMap().value("installed").toBool());
