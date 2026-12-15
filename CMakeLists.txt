@@ -49,9 +49,13 @@ set(SOURCES
     qml/features/catalog/CatalogModelPage.qml
     qml/features/catalog/DownloadStatus.qml
     qml/features/catalog/MemoryWarningDialog.qml
+    qml/features/chat/CopyReplyButton.qml
+    qml/features/chat/CodeBlock.qml
     qml/features/chat/ChatComposer.qml
     qml/features/chat/ChatPage.qml
     qml/features/chat/ChatView.qml
+    qml/features/chat/Markdown.js
+    qml/features/chat/MarkdownText.qml
     qml/features/models/InstalledModels.qml
     qml/features/models/ImportModelPage.qml
     qml/features/models/ModelHub.qml

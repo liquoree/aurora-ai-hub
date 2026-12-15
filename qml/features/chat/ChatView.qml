@@ -13,6 +13,20 @@ Item {
     property bool validChat: chat !== null && chat.modelId === modelId
     property string renderedChatId: ""
 
+    function copyReply(text) {
+        clipboardText.text = text;
+        clipboardText.selectAll();
+        clipboardText.copy();
+        clipboardText.deselect();
+        clipboardText.text = "";
+    }
+
+    TextEdit {
+        id: clipboardText
+        visible: false
+        textFormat: TextEdit.PlainText
+    }
+
     function refreshMessages() {
         var followTail = messages.atYEnd || messageModel.count === 0;
         if (renderedChatId !== chatId) {
@@ -97,14 +111,17 @@ Item {
                         font.bold: true
                         color: model.role === "user" ? Style.AppStyle.accentText : Style.AppStyle.accent
                     }
-                    Label {
+                    MarkdownText {
                         width: parent.width
-                        text: model.text.length ? model.text : model.status === "generating"
-                              ? qsTr("Подготовка ответа…") : qsTr("Ответ не получен")
-                        textFormat: Text.PlainText
-                        wrapMode: Text.WordWrap
-                        font.pixelSize: Style.AppStyle.fontSizeSmall
-                        color: model.role === "user" ? Style.AppStyle.accentText : Style.AppStyle.text
+                        sourceText: model.text.length ? model.text : model.status === "generating"
+                                    ? qsTr("Подготовка ответа…") : qsTr("Ответ не получен")
+                        markdown: model.role === "assistant"
+                        streaming: model.status === "generating"
+                        textColor: model.role === "user" ? Style.AppStyle.accentText : Style.AppStyle.text
+                    }
+                    CopyReplyButton {
+                        visible: model.role === "assistant" && model.status === "complete" && model.text.length > 0
+                        onCopyRequested: view.copyReply(model.text)
                     }
                     Label {
                         visible: model.status === "cancelled" || model.status === "failed"

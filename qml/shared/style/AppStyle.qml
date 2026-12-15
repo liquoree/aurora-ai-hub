@@ -37,6 +37,9 @@ QtObject {
     readonly property color mint: "#c1efd8"
     readonly property color peach: "#ffd1b8"
     readonly property color tintText: "#282035"
+    readonly property color markdownCode: dark ? "#34323f" : "#e9e5f4"
+    readonly property color markdownLink: dark ? "#c5b6ff" : "#56359d"
+    readonly property color markdownQuote: dark ? "#bdb9cd" : "#625b74"
 
     function modelTint(id) {
         var seed = 0;
