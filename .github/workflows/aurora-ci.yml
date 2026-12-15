@@ -3,6 +3,8 @@ name: Aurora CI
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -13,18 +15,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  checks:
+    name: Automated checks
+    uses: ./.github/workflows/local-checks.yml
+
   aurora-build:
     name: Aurora BT x86_64 RPM build
+    needs: checks
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      # latest is for the initial probe; pin a verified 5.2.1 image before making this check required
+      # тег оставлен прежним; digest закрепить после успешного hosted-прогона.
       AURORA_IMAGE: hub.omp.ru/public/sdk-build-tools:5.2.1
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Check project and Docker
         shell: bash
@@ -68,13 +77,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p build/reports
           docker run --rm \
             -u "$(id -u):$(id -g)" \
             -e HOME=/tmp \
             -v "$GITHUB_WORKSPACE":/sources \
             -w /sources \
             "$AURORA_IMAGE" \
-            apptool build --x64
+            apptool build --x64 2>&1 | tee build/reports/rpm-build.log
 
       - name: Verify RPM output
         shell: bash
@@ -83,6 +93,14 @@ jobs:
           find RPMS -type f -name '*.rpm' -print
           test -n "$(find RPMS -type f -name '*.rpm' -print -quit)"
 
+      - name: Upload RPM build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aurora-rpm-build-log
+          path: build/reports/rpm-build.log
+          retention-days: 14
+
       - name: Upload RPM artifacts
         if: success()
         uses: actions/upload-artifact@v4
@@ -90,3 +108,4 @@ jobs:
           name: aurora-x86_64-rpm
           path: RPMS/**/*.rpm
           if-no-files-found: error
+          retention-days: 14
