@@ -4,7 +4,7 @@
 #include "../runtime/RuntimeManager.h"
 #include <QSettings>
 
-ChatSession::ChatSession(ModelManager *models, RuntimeManager *runtime, ChatStore *store, QObject *parent)
+ChatSession::ChatSession(ModelManager *models, LlamaRuntimeManager *runtime, ChatStore *store, QObject *parent)
     : QObject(parent), m_models(models), m_runtime(runtime), m_store(store)
 {
     const QString defaultPrompt = QStringLiteral(
@@ -46,7 +46,7 @@ ChatSession::ChatSession(ModelManager *models, RuntimeManager *runtime, ChatStor
         }
         emit changed();
     });
-    connect(runtime, &RuntimeManager::changed, this, [this]() {
+    connect(runtime, &LlamaRuntimeManager::changed, this, [this]() {
         emit changed();
         if (m_generating.isEmpty()) return;
         if (m_runtime->state() == QStringLiteral("running")) beginGeneration();
@@ -90,10 +90,14 @@ QString ChatSession::errorText() const
 
 QVariantMap ChatSession::snapshot() const
 {
+    const ModelMemory::Snapshot deviceMemory = ModelMemory::systemMemory();
     QVariantList models = m_models->models();
     for (QVariant &entry : models) {
         QVariantMap row = entry.toMap();
         const QString id = row.value(QStringLiteral("id")).toString();
+        const QVariantMap memory = ModelMemory::assess(row.value(QStringLiteral("sizeBytes")).toString().toLongLong(), deviceMemory);
+        row.insert(QStringLiteral("memory"), memory.value(QStringLiteral("estimateText")));
+        row.insert(QStringLiteral("memoryAssessment"), memory);
         const QString state = m_modelErrors.contains(id) ? QStringLiteral("error")
                 : id == m_pendingStart ? QStringLiteral("checking")
                 : id == m_runtime->modelId() ? m_runtime->state() : QStringLiteral("stopped");

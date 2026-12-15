@@ -11,5 +11,5 @@ ApplicationWindow {
     allowedOrientations: defaultAllowedOrientations
 
     // реальный список моделей; демонстрация включается отдельно в настройках.
-    Models.ModelHub { id: modelHub; manager: modelManager; session: chatSession }
+    Models.ModelHub { id: modelHub; manager: modelManager; session: chatSession; catalog: huggingFaceCatalog }
 }

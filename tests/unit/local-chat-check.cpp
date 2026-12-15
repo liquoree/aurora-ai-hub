@@ -23,6 +23,19 @@
 #endif
 
 namespace {
+class LowMemoryRuntime : public LlamaRuntimeManager
+{
+public:
+    using LlamaRuntimeManager::LlamaRuntimeManager;
+protected:
+    ModelMemory::Snapshot memorySnapshot() const override {
+        ModelMemory::Snapshot memory;
+        memory.total = qint64(4) * 1024 * 1024 * 1024;
+        memory.available = 128 * 1024 * 1024;
+        return memory;
+    }
+};
+
 void check(bool value, const char *expression, int line)
 {
     if (!value) throw std::runtime_error(QString("line %1: %2").arg(line).arg(expression).toStdString());
@@ -163,7 +176,7 @@ void session(const QString &binary, const QString &modelPath, bool real)
     QTemporaryDir directory;
     ModelManager models(directory.path() + "/models");
     const QString id = import(models, modelPath);
-    RuntimeManager runtime(binary);
+    LlamaRuntimeManager runtime(binary);
     ChatStore store(directory.path() + "/chats.sqlite");
     ChatSession hub(&models, &runtime, &store);
     const QString first = hub.createChat(id), second = hub.createChat(id);
@@ -176,7 +189,7 @@ void session(const QString &binary, const QString &modelPath, bool real)
     CHECK(context.first().toMap().value("role") == "system");
     CHECK(context.first().toMap().value("content") == "Отвечай одной короткой фразой.");
     CHECK(hub.saveSystemPrompt(defaultPrompt));
-    RuntimeManager restoredRuntime(binary);
+    LlamaRuntimeManager restoredRuntime(binary);
     ChatSession restored(&models, &restoredRuntime, &store);
     CHECK(restored.systemPrompt() == defaultPrompt);
     CHECK(hub.sendMessage(first, "Once upon a time"));
@@ -489,8 +502,8 @@ int main(int argc, char **argv)
     QCoreApplication app(argc, argv);
     if (app.arguments().contains("--port")) return fakeServer(app);
     if (app.arguments().value(1) == "--parent-death-test") {
-        RuntimeManager runtime(app.applicationFilePath());
-        QObject::connect(&runtime, &RuntimeManager::changed, &runtime, [&]() {
+        LlamaRuntimeManager runtime(app.applicationFilePath());
+        QObject::connect(&runtime, &LlamaRuntimeManager::changed, &runtime, [&]() {
             if (runtime.state() == "running") {
                 QFile file(app.arguments().value(2));
                 if (!file.open(QIODevice::WriteOnly)) std::_Exit(2);
@@ -532,14 +545,30 @@ int main(int argc, char **argv)
         session(app.applicationFilePath(), path, false);
     });
     run("missing executable reports error", [&]() {
-        RuntimeManager runtime("/no/such/llama-server");
+        LlamaRuntimeManager runtime("/no/such/llama-server");
         CHECK(!runtime.start("model", "/no/model")); CHECK(runtime.state() == "error");
+    });
+    run("chat auto-start cannot bypass the RAM guard", [&]() {
+        QTemporaryDir directory;
+        const QString path = directory.path() + "/test.gguf";
+        QFile file(path); CHECK(file.open(QIODevice::WriteOnly)); file.write(fixture()); file.close();
+        ModelManager models(directory.path() + "/models");
+        const QString id = import(models, path);
+        ChatStore store(directory.path() + "/chats.sqlite");
+        LowMemoryRuntime runtime(app.applicationFilePath());
+        ChatSession hub(&models, &runtime, &store);
+        const QString chatId = hub.createChat(id);
+        CHECK(!chatId.isEmpty() && hub.sendMessage(chatId, "hello"));
+        wait([&]() { return hub.generatingChatId().isEmpty(); });
+        CHECK(runtime.processId() == 0 && runtime.state() == "error");
+        CHECK(!hub.errorText().isEmpty());
+        CHECK(chat(hub, chatId).value("messages").toList().last().toMap().value("status") == "failed");
     });
     run("server crash during startup reports error", [&]() {
         QTemporaryDir directory;
         const QString path = directory.path() + "/crash.gguf";
         QFile file(path); CHECK(file.open(QIODevice::WriteOnly)); file.write(fixture()); file.close();
-        RuntimeManager runtime(app.applicationFilePath());
+        LlamaRuntimeManager runtime(app.applicationFilePath());
         CHECK(runtime.start("crash", path));
         wait([&]() { return runtime.state() == "error"; });
         CHECK(!runtime.errorText().isEmpty());

@@ -6,6 +6,7 @@
 #include <QProcess>
 #include <QTimer>
 #include <QUrl>
+#include "ModelMemory.h"
 
 class QNetworkReply;
 
@@ -21,15 +22,15 @@ private:
     qint64 m_parentPid = 0;
 };
 
-class RuntimeManager : public QObject
+class LlamaRuntimeManager : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(QString state READ state NOTIFY changed)
     Q_PROPERTY(QString modelId READ modelId NOTIFY changed)
     Q_PROPERTY(QString errorText READ errorText NOTIFY changed)
 public:
-    explicit RuntimeManager(const QString &binary, QObject *parent = nullptr);
-    ~RuntimeManager() override;
+    explicit LlamaRuntimeManager(const QString &binary, QObject *parent = nullptr);
+    ~LlamaRuntimeManager() override;
     QString state() const { return m_state; }
     QString modelId() const { return m_modelId; }
     QString errorText() const { return m_error; }
@@ -42,6 +43,8 @@ public:
     void stop();
 signals:
     void changed();
+protected:
+    virtual ModelMemory::Snapshot memorySnapshot() const;
 private:
     void probe();
     void fail(const QString &message);
@@ -55,5 +58,5 @@ private:
     QTimer m_poll, m_deadline, m_killTimer;
     bool m_hasTemplate = false;
     bool m_healthy = false;
-    int m_contextSize = 2048;
+    int m_contextSize = ModelMemory::ContextTokens;
 };

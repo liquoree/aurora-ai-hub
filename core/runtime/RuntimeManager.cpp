@@ -28,13 +28,13 @@ void RuntimeProcess::setupChildProcess()
 }
 #endif
 
-RuntimeManager::RuntimeManager(const QString &binary, QObject *parent)
+LlamaRuntimeManager::LlamaRuntimeManager(const QString &binary, QObject *parent)
     : QObject(parent), m_binary(binary)
 {
     m_poll.setInterval(300);
     m_deadline.setSingleShot(true);
     m_killTimer.setSingleShot(true);
-    connect(&m_poll, &QTimer::timeout, this, &RuntimeManager::probe);
+    connect(&m_poll, &QTimer::timeout, this, &LlamaRuntimeManager::probe);
     connect(&m_deadline, &QTimer::timeout, this, [this]() {
         fail(tr("Модель не успела загрузиться за 120 секунд. Проверьте размер модели и свободную память."));
     });
@@ -65,7 +65,7 @@ RuntimeManager::RuntimeManager(const QString &binary, QObject *parent)
     });
 }
 
-RuntimeManager::~RuntimeManager()
+LlamaRuntimeManager::~LlamaRuntimeManager()
 {
     if (m_probe) { m_probe->disconnect(this); if (!m_probe->isFinished()) m_probe->abort(); }
     if (m_process.state() != QProcess::NotRunning) {
@@ -74,26 +74,32 @@ RuntimeManager::~RuntimeManager()
     }
 }
 
-void RuntimeManager::setState(const QString &state)
+void LlamaRuntimeManager::setState(const QString &state)
 {
     m_state = state;
     emit changed();
 }
 
-bool RuntimeManager::start(const QString &id, const QString &path)
+bool LlamaRuntimeManager::start(const QString &id, const QString &path)
 {
     if (m_process.state() != QProcess::NotRunning) return false;
     m_modelId = id;
     m_error.clear();
     m_hasTemplate = false;
     m_healthy = false;
-    m_contextSize = 2048;
+    m_contextSize = ModelMemory::ContextTokens;
     m_log.clear();
     if (!QFileInfo(m_binary).isExecutable()) {
         fail(tr("Бинарник llama-server отсутствует или недоступен. Установите полный RPM приложения."));
         return false;
     }
     if (!QFileInfo(path).isFile()) { fail(tr("Файл модели отсутствует.")); return false; }
+    const QVariantMap memory = ModelMemory::assess(QFileInfo(path).size(), memorySnapshot(), m_contextSize);
+    if (!memory.value(QStringLiteral("canStart")).toBool()) {
+        fail(tr("Запуск заблокирован для защиты памяти устройства. ")
+             + memory.value(QStringLiteral("description")).toString());
+        return false;
+    }
     QTcpServer reservation;
     if (!reservation.listen(QHostAddress::LocalHost, 0)) {
         fail(tr("Не удалось выделить локальный порт.")); return false;
@@ -119,7 +125,12 @@ bool RuntimeManager::start(const QString &id, const QString &path)
     return true;
 }
 
-void RuntimeManager::probe()
+ModelMemory::Snapshot LlamaRuntimeManager::memorySnapshot() const
+{
+    return ModelMemory::systemMemory();
+}
+
+void LlamaRuntimeManager::probe()
 {
     if (m_state != QStringLiteral("starting") || m_probe) return;
     // после health проверяем props с ключом процесса, чтобы не принять чужой сервер на занятом порту.
@@ -153,7 +164,7 @@ void RuntimeManager::probe()
     });
 }
 
-void RuntimeManager::stop()
+void LlamaRuntimeManager::stop()
 {
     m_poll.stop();
     m_deadline.stop();
@@ -164,7 +175,7 @@ void RuntimeManager::stop()
     m_killTimer.start(3000);
 }
 
-void RuntimeManager::fail(const QString &message)
+void LlamaRuntimeManager::fail(const QString &message)
 {
     m_poll.stop();
     m_deadline.stop();

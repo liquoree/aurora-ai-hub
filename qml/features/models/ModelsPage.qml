@@ -78,12 +78,10 @@ Shared.AppPage {
             }
             Catalog.CatalogBrowser {
                 hub: page.hub
-                visible: page.catalogSelected && page.hub.isMock
+                visible: page.catalogSelected
                 onSelected: page.openModel(modelId)
-            }
-            Shared.Notice {
-                visible: page.catalogSelected && !page.hub.isMock
-                text: qsTr("Скачивание из каталога ещё не подключено. Импортируйте локальный GGUF-файл.")
+                onRepositorySelected: pageStack.push(Qt.resolvedUrl("../catalog/CatalogModelPage.qml"),
+                                                    { hub: page.hub, repositoryId: repository })
             }
         }
         VerticalScrollDecorator { }

@@ -7,7 +7,7 @@
 #include "../inference/AiClient.h"
 
 class ModelManager;
-class RuntimeManager;
+class LlamaRuntimeManager;
 class ChatStore;
 
 class ChatSession : public QObject
@@ -19,7 +19,7 @@ class ChatSession : public QObject
     Q_PROPERTY(QString errorText READ errorText NOTIFY changed)
     Q_PROPERTY(QString systemPrompt READ systemPrompt NOTIFY changed)
 public:
-    ChatSession(ModelManager *models, RuntimeManager *runtime, ChatStore *store, QObject *parent = nullptr);
+    ChatSession(ModelManager *models, LlamaRuntimeManager *runtime, ChatStore *store, QObject *parent = nullptr);
     ~ChatSession() override;
     QVariantMap snapshot() const;
     QString activeModelId() const;
@@ -44,7 +44,7 @@ private:
     void beginGeneration();
     void finishReply(const QString &status, const QString &error);
     ModelManager *m_models;
-    RuntimeManager *m_runtime;
+    LlamaRuntimeManager *m_runtime;
     ChatStore *m_store;
     AiClient m_client;
     QTimer m_render, m_checkpoint, m_draftTimer;
