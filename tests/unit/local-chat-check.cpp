@@ -261,7 +261,7 @@ void systemPromptSettings(const QString &binary)
     QFile file(source); CHECK(file.open(QIODevice::WriteOnly)); file.write(fixture()); file.close();
     ModelManager models(directory.path() + "/models");
     const QString id = import(models, source);
-    RuntimeManager runtime(binary);
+    LlamaRuntimeManager runtime(binary);
     ChatStore store(directory.path() + "/chats.sqlite");
     ChatSession hub(&models, &runtime, &store);
     const QString first = hub.createChat(id), second = hub.createChat(id);
@@ -362,7 +362,7 @@ void draftAndInputGuards(const QString &binary)
     QFile file(source); CHECK(file.open(QIODevice::WriteOnly)); file.write(fixture()); file.close();
     ModelManager models(directory.path() + "/models");
     const QString id = import(models, source);
-    RuntimeManager runtime(binary);
+    LlamaRuntimeManager runtime(binary);
     ChatStore store(directory.path() + "/chats.sqlite");
     QString first, second;
     {
@@ -397,7 +397,7 @@ void cancelDuringVerification(const QString &binary)
     QFile file(source); CHECK(file.open(QIODevice::WriteOnly)); file.write(fixture()); file.close();
     ModelManager models(directory.path() + "/models");
     const QString id = import(models, source);
-    RuntimeManager runtime(binary);
+    LlamaRuntimeManager runtime(binary);
     ChatStore store(directory.path() + "/chats.sqlite");
     ChatSession hub(&models, &runtime, &store);
     const QString first = hub.createChat(id), second = hub.createChat(id);
@@ -432,7 +432,7 @@ void tamperedModelCannotStart(const QString &binary)
     QFile stored(storedPath);
     CHECK(stored.open(QIODevice::ReadWrite) && stored.seek(100));
     CHECK(stored.write("z", 1) == 1); stored.close();
-    RuntimeManager runtime(binary);
+    LlamaRuntimeManager runtime(binary);
     ChatStore store(directory.path() + "/chats.sqlite");
     ChatSession hub(&models, &runtime, &store);
     const QString idChat = hub.createChat(id);
@@ -467,7 +467,7 @@ void modelSwitchAndRemoval(const QString &binary)
     CHECK(models.models().size() == 2);
     const QString secondModel = models.models().last().toMap().value("id").toString();
     CHECK(firstModel != secondModel);
-    RuntimeManager runtime(binary);
+    LlamaRuntimeManager runtime(binary);
     ChatStore store(directory.path() + "/chats.sqlite");
     ChatSession hub(&models, &runtime, &store);
     const QString firstChat = hub.createChat(firstModel), secondChat = hub.createChat(secondModel);
