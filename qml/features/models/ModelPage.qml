@@ -280,19 +280,13 @@ Shared.AppPage {
                 }
                 Repeater {
                     model: page.chats
-                    delegate: ListItem {
+                    delegate: BackgroundItem {
                         id: chatRow
                         property string chatId: modelData.id
                         x: Style.AppStyle.horizontalPageMargin
                         width: parent.width - 2 * Style.AppStyle.horizontalPageMargin
                         height: chatDetails.height + 2 * Style.AppStyle.paddingMedium
                         onClicked: page.openChat(chatId)
-                        menu: ContextMenu {
-                            MenuItem {
-                                text: qsTr("Удалить чат")
-                                onClicked: page.requestRemoveChat(chatRow.chatId)
-                            }
-                        }
 
                         Shared.Surface {
                             anchors.fill: parent
@@ -303,6 +297,7 @@ Shared.AppPage {
                             x: Style.AppStyle.paddingMedium
                             y: Style.AppStyle.paddingMedium
                             width: parent.width - 2 * Style.AppStyle.paddingMedium
+                                   - removeChatButton.width - Style.AppStyle.paddingSmall
                             spacing: Style.AppStyle.paddingSmall
                             Label {
                                 width: parent.width
@@ -332,6 +327,17 @@ Shared.AppPage {
                                 color: Style.AppStyle.secondary
                                 font.pixelSize: Style.AppStyle.fontSizeExtraSmall
                             }
+                        }
+                        IconButton {
+                            id: removeChatButton
+                            anchors.right: parent.right
+                            anchors.rightMargin: Style.AppStyle.paddingSmall
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Style.AppStyle.itemSizeSmall
+                            height: width
+                            icon.source: "image://theme/icon-m-delete"
+                            Accessible.name: qsTr("Удалить чат")
+                            onClicked: page.requestRemoveChat(chatRow.chatId)
                         }
                     }
                 }

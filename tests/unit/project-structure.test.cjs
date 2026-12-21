@@ -128,7 +128,7 @@ test('из страницы модели доступно явное удале�
     const session = fs.readFileSync(path.join(root, 'core/chat/ChatSession.h'), 'utf8');
     assert.match(ui, /Удалить модель и её чаты/);
     assert.match(ui, /function requestRemove/);
-    assert.match(ui, /text: qsTr\("Удалить чат"\)/);
+    assert.match(ui, /icon\.source: \"image:\/\/theme\/icon-m-delete\"/);
     assert.match(ui, /function requestRemoveChat/);
     assert.match(hub, /function removeChat/);
     assert.match(session, /Q_INVOKABLE bool removeChat/);
