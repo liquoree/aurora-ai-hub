@@ -128,6 +128,17 @@ test('удаление модели не затрагивает чужие ча�
     assert.equal(state.models.length, 3);
 });
 
+test('удаление отдельного чата отменяет его генерацию и сохраняет остальные чаты', () => {
+    let state = step(sandbox.initialState(), 'createChat', { modelId: light });
+    state = step(state, 'createChat', { modelId: light });
+    state = step(state, 'send', { chatId: 'chat-1', text: 'текст' });
+    state = step(state, 'removeChat', { chatId: 'chat-1' });
+    assert.equal(state.generation, null);
+    assert.equal(sandbox.findChat(state, 'chat-1'), null);
+    assert.equal(sandbox.findChat(state, 'chat-2').modelId, light);
+    assert.equal(state.chats.length, 1);
+});
+
 test('сбой нового запуска не меняет активный сервис, успешный повтор выбирает новую модель', () => {
     let state = step(sandbox.initialState(), 'start', { modelId: light });
     state = step(state, 'tick');

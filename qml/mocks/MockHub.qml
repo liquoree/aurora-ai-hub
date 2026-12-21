@@ -35,6 +35,7 @@ Item {
     function cancelInstall(id) { return apply({ type: "cancelInstall", modelId: id }); }
     function togglePin(id) { return apply({ type: "pin", modelId: id }); }
     function removeModel(id) { return apply({ type: "remove", modelId: id }); }
+    function removeChat(id) { return apply({ type: "removeChat", chatId: id }); }
     function sendMessage(id, text) { return apply({ type: "send", chatId: id, text: text }); }
     function saveDraft(id, text) { return apply({ type: "draft", chatId: id, text: text }); }
     function cancelGeneration(id) { return apply({ type: "cancelGeneration", chatId: id }); }

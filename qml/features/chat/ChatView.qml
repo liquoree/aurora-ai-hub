@@ -85,6 +85,11 @@ Item {
                 visible: view.validChat && view.chat.messages.length === 0
                 text: qsTr("Напишите сообщение. Этот диалог связан только с выбранной моделью.")
             }
+            Shared.Notice {
+                visible: view.validChat && view.hub.generatingChatId === view.chatId
+                         && view.currentModel && view.currentModel.firstResponsePending
+                text: qsTr("Первый ответ после запуска модели может занять больше времени.")
+            }
         }
         delegate: Item {
             width: messages.width

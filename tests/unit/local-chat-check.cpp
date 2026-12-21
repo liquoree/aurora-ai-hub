@@ -75,6 +75,8 @@ QVariantMap chat(const ChatSession &session, const QString &id)
 int fakeServer(QCoreApplication &application)
 {
     const QStringList args = application.arguments();
+    if (args.value(args.indexOf("-c") + 1).toInt() != ModelMemory::ContextTokens
+            || args.value(args.indexOf("--reasoning") + 1) != QStringLiteral("off")) return 3;
     if (args.value(args.indexOf("-m") + 1).endsWith("crash.gguf")) {
         QTimer::singleShot(50, &application, [&application]() { application.exit(9); });
         return application.exec();
@@ -166,7 +168,11 @@ void storage()
         CHECK(store.chat(second).value("draft").toString().contains("DROP TABLE"));
         CHECK(store.chat(first).value("messages").toList().last().toMap().value("status") == "failed");
         CHECK(store.context(first).size() == 2);
-        CHECK(store.removeModel("model-a"));
+        CHECK(store.removeChat(first));
+        CHECK(store.chat(first).isEmpty());
+        CHECK(store.chats().size() == 1 && store.chat(second).value("modelId") == "model-b");
+        const QString third = store.create("model-c");
+        CHECK(!third.isEmpty() && store.removeChat(third));
         CHECK(store.chats().size() == 1 && store.chat(second).value("modelId") == "model-b");
     }
 }
@@ -247,6 +253,12 @@ void session(const QString &binary, const QString &modelPath, bool real)
         CHECK(status == "complete");
     } else CHECK(hub.cancelGeneration(second));
     CHECK(chat(hub, second).value("messages").toList().last().toMap().value("status") == "cancelled");
+    const QString third = hub.createChat(id);
+    CHECK(!third.isEmpty() && hub.sendMessage(third, "remove during generation"));
+    CHECK(hub.generatingChatId() == third);
+    CHECK(hub.removeChat(third));
+    CHECK(hub.generatingChatId().isEmpty() && chat(hub, third).isEmpty());
+    CHECK(!hub.removeChat(third));
     CHECK(hub.stopModel(id));
     wait([&]() { return runtime.state() == "stopped"; });
     CHECK(hub.activeModelId().isEmpty());
@@ -474,6 +486,10 @@ void modelSwitchAndRemoval(const QString &binary)
     CHECK(hub.saveDraft(secondChat, "other model draft")); hub.flushDrafts();
     CHECK(hub.startModel(firstModel));
     wait([&]() { return runtime.state() == "running"; });
+    CHECK(hub.firstResponsePendingModelId() == firstModel);
+    CHECK(hub.sendMessage(firstChat, "first response"));
+    wait([&]() { return hub.generatingChatId().isEmpty(); });
+    CHECK(hub.firstResponsePendingModelId().isEmpty());
     const qint64 pid = runtime.processId();
     const QByteArray key = runtime.apiKey();
     CHECK(pid > 0 && !key.isEmpty() && runtime.endpoint().host() == "127.0.0.1");

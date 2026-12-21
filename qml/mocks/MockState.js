@@ -156,6 +156,10 @@ function dispatch(previous, action) {
             state.chats.push({ id: "chat-" + state.nextId++, modelId: model.id,
                                title: "Новый чат", updatedAt: action.now, messages: [], draft: "" });
             model.lastUsed = action.now;
+        } else if (action.type === "removeChat") {
+            if (!chat) throw new Error("Чат недоступен.");
+            if (state.generation && state.generation.chatId === chat.id) endGeneration(state, "cancelled");
+            state.chats = state.chats.filter(function(entry) { return entry.id !== chat.id; });
         } else if (action.type === "draft") {
             if (!chat) throw new Error("Чат недоступен.");
             chat.draft = action.text;

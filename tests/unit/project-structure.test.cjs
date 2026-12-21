@@ -124,8 +124,14 @@ test('каталог показывает уже установленный GGUF
 
 test('из страницы модели доступно явное удаление', () => {
     const ui = fs.readFileSync(path.join(root, 'qml/features/models/ModelPage.qml'), 'utf8');
+    const hub = fs.readFileSync(path.join(root, 'qml/features/models/ModelHub.qml'), 'utf8');
+    const session = fs.readFileSync(path.join(root, 'core/chat/ChatSession.h'), 'utf8');
     assert.match(ui, /Удалить модель и её чаты/);
     assert.match(ui, /function requestRemove/);
+    assert.match(ui, /icon\.source: \"image:\/\/theme\/icon-m-delete\"/);
+    assert.match(ui, /function requestRemoveChat/);
+    assert.match(hub, /function removeChat/);
+    assert.match(session, /Q_INVOKABLE bool removeChat/);
 });
 
 test('приложения используют разные исходники иконок', () => {
@@ -141,6 +147,15 @@ test('приложения используют разные исходники 
         }
     }
 });
+test('инструкция суммаризации задаёт сжатие с сохранением ключевого смысла', () => {
+    const service = fs.readFileSync(path.join(root, 'core/integrations/intents/SummarizeIntentService.cpp'), 'utf8');
+    for (const requirement of ['основной тезис', 'важную подтему', 'причинно-следственные связи',
+        'Само наличие даты или числа не делает деталь важной', 'примерно к трети исходного объёма',
+        'не показывай', 'анализ']) {
+        assert.ok(service.includes(requirement), 'Нет требования промпта: ' + requirement);
+    }
+});
+
 test('«Суть» and Aurora AI Hub agree on the cancellable intent contract', () => {
     const contract = fs.readFileSync(path.join(root, 'core/integrations/intents/SummarizeContract.h'), 'utf8');
     const service = fs.readFileSync(path.join(root, 'core/integrations/intents/SummarizeIntentService.cpp'), 'utf8');
