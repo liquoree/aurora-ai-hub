@@ -126,7 +126,8 @@ QVariantMap ModelMemory::assess(qint64 fileBytes, const Snapshot &memory, int co
     // эвристика: веса + рабочие буферы + запас на kv-кеш, масштабируемый по контексту.
     // размер файла уже учитывает выбранное квантование; число параметров по имени не угадываем.
     const long double work = qMax(qint64(256 * MiB), fileBytes / 5);
-    const long double kv = static_cast<long double>(qMax(qint64(128 * MiB), fileBytes / 4)) * contextTokens / ContextTokens;
+    const long double kv = static_cast<long double>(qMax(qint64(128 * MiB), fileBytes / 4))
+            * contextTokens / ReferenceContextTokens;
     const long double estimate = fileBytes + work + kv;
     if (estimate >= std::numeric_limits<qint64>::max()) return result;
     const qint64 required = qint64(estimate);

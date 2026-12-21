@@ -23,7 +23,7 @@ bool AiClient::generate(const QUrl &endpoint, const QByteArray &key, const QVari
     m_messages = messages;
     m_template = chatTemplate;
     m_context = contextSize;
-    const int defaultPredictionLimit = qBound(8, contextSize / 4, 128);
+    const int defaultPredictionLimit = qBound(8, contextSize / 4, 512);
     m_predict = maxPredictionTokens > 0
             ? qBound(8, maxPredictionTokens, defaultPredictionLimit) : defaultPredictionLimit;
     m_temperature = qBound(0.0, temperature, 2.0);

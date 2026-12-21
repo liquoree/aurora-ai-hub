@@ -4,7 +4,8 @@
 #include <QVariantMap>
 
 namespace ModelMemory {
-const int ContextTokens = 2048;
+const int ContextTokens = 4096;
+const int ReferenceContextTokens = 2048;
 struct Snapshot {
     qint64 total = -1;
     qint64 available = -1;

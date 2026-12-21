@@ -48,6 +48,14 @@ ChatSession::ChatSession(ModelManager *models, LlamaRuntimeManager *runtime, Cha
         emit changed();
     });
     connect(runtime, &LlamaRuntimeManager::changed, this, [this]() {
+        if (m_runtime->state() == QStringLiteral("running")) {
+            if (m_firstResponsePendingModelId != m_runtime->modelId())
+                m_firstResponsePendingModelId = m_runtime->modelId();
+        } else if (m_runtime->state() == QStringLiteral("stopped")
+                   || m_runtime->state() == QStringLiteral("error")) {
+            if (m_firstResponsePendingModelId == m_runtime->modelId())
+                m_firstResponsePendingModelId.clear();
+        }
         emit changed();
         if (m_generating.isEmpty()) return;
         if (m_runtime->state() == QStringLiteral("running")) beginGeneration();
@@ -57,6 +65,8 @@ ChatSession::ChatSession(ModelManager *models, LlamaRuntimeManager *runtime, Cha
         }
     });
     connect(&m_client, &AiClient::fragment, this, [this](const QString &text) {
+        if (m_firstResponsePendingModelId == m_runtime->modelId())
+            m_firstResponsePendingModelId.clear();
         m_text += text;
         if (!m_render.isActive()) m_render.start();
     });
@@ -103,6 +113,7 @@ QVariantMap ChatSession::snapshot() const
                 : id == m_pendingStart ? QStringLiteral("checking")
                 : id == m_runtime->modelId() ? m_runtime->state() : QStringLiteral("stopped");
         row.insert(QStringLiteral("runtime"), state);
+        row.insert(QStringLiteral("firstResponsePending"), id == m_firstResponsePendingModelId);
         row.insert(QStringLiteral("plainCompletion"),
                    state == QStringLiteral("running") && !m_runtime->hasChatTemplate());
         if (state == QStringLiteral("error")) row.insert(QStringLiteral("error"), m_runtime->errorText());

@@ -75,6 +75,8 @@ QVariantMap chat(const ChatSession &session, const QString &id)
 int fakeServer(QCoreApplication &application)
 {
     const QStringList args = application.arguments();
+    if (args.value(args.indexOf("-c") + 1).toInt() != ModelMemory::ContextTokens
+            || args.value(args.indexOf("--reasoning") + 1) != QStringLiteral("off")) return 3;
     if (args.value(args.indexOf("-m") + 1).endsWith("crash.gguf")) {
         QTimer::singleShot(50, &application, [&application]() { application.exit(9); });
         return application.exec();
@@ -484,6 +486,10 @@ void modelSwitchAndRemoval(const QString &binary)
     CHECK(hub.saveDraft(secondChat, "other model draft")); hub.flushDrafts();
     CHECK(hub.startModel(firstModel));
     wait([&]() { return runtime.state() == "running"; });
+    CHECK(hub.firstResponsePendingModelId() == firstModel);
+    CHECK(hub.sendMessage(firstChat, "first response"));
+    wait([&]() { return hub.generatingChatId().isEmpty(); });
+    CHECK(hub.firstResponsePendingModelId().isEmpty());
     const qint64 pid = runtime.processId();
     const QByteArray key = runtime.apiKey();
     CHECK(pid > 0 && !key.isEmpty() && runtime.endpoint().host() == "127.0.0.1");

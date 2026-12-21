@@ -216,7 +216,7 @@ void plainCompletionAndDone()
     CHECK(result.finished == 1 && result.status == "complete" && result.text == "hello");
     CHECK(server.requests.size() == 2 && server.requests.first().path == "/tokenize");
     CHECK(server.requests.first().body.value("content").toString() == QString::fromUtf8("Вопрос 🌌\nanswer"));
-    CHECK(server.requests.last().body.value("n_predict").toInt() == 128);
+    CHECK(server.requests.last().body.value("n_predict").toInt() == 512);
 }
 
 void cancelThenReuse()
@@ -252,7 +252,8 @@ void generationParameters()
 {
     struct Case { int context, requested, expected; double temperature, expectedTemperature; };
     const QList<Case> cases = {
-        {2048, 0, 128, 0.7, 0.7},
+        {2048, 0, 512, 0.7, 0.7},
+        {4096, 0, 512, 0.7, 0.7},
         {128, 0, 32, 0.7, 0.7},
         {2048, 24, 24, 0.0, 0.0},
         {128, 1000, 32, 3.0, 2.0},

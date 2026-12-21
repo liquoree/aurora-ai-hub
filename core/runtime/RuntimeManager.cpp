@@ -116,6 +116,7 @@ bool LlamaRuntimeManager::start(const QString &id, const QString &path)
     m_process.setArguments({QStringLiteral("-m"), path, QStringLiteral("-c"), QString::number(contextSize()),
                            QStringLiteral("-t"), QString::number(inferenceThreads),
                            QStringLiteral("-ngl"), QStringLiteral("0"),
+                           QStringLiteral("--reasoning"), QStringLiteral("off"),
                            QStringLiteral("-b"), QStringLiteral("128"), QStringLiteral("-ub"), QStringLiteral("128"),
                            QStringLiteral("--parallel"), QStringLiteral("1"), QStringLiteral("--host"),
                            QStringLiteral("127.0.0.1"), QStringLiteral("--port"), QString::number(port)});
