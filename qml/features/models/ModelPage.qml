@@ -280,7 +280,7 @@ Shared.AppPage {
                 }
                 Repeater {
                     model: page.chats
-                    delegate: BackgroundItem {
+                    delegate: ListItem {
                         id: chatRow
                         property string chatId: modelData.id
                         x: Style.AppStyle.horizontalPageMargin
