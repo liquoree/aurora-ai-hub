@@ -32,6 +32,7 @@ public:
     Q_INVOKABLE bool sendMessage(const QString &chatId, const QString &text);
     Q_INVOKABLE bool saveDraft(const QString &chatId, const QString &text);
     Q_INVOKABLE bool cancelGeneration(const QString &chatId);
+    Q_INVOKABLE bool removeChat(const QString &chatId);
     Q_INVOKABLE bool removeModel(const QString &id);
     Q_INVOKABLE QVariantList contextMessages(const QString &id) const;
     Q_INVOKABLE bool saveSystemPrompt(const QString &prompt);

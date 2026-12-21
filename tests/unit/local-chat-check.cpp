@@ -166,7 +166,11 @@ void storage()
         CHECK(store.chat(second).value("draft").toString().contains("DROP TABLE"));
         CHECK(store.chat(first).value("messages").toList().last().toMap().value("status") == "failed");
         CHECK(store.context(first).size() == 2);
-        CHECK(store.removeModel("model-a"));
+        CHECK(store.removeChat(first));
+        CHECK(store.chat(first).isEmpty());
+        CHECK(store.chats().size() == 1 && store.chat(second).value("modelId") == "model-b");
+        const QString third = store.create("model-c");
+        CHECK(!third.isEmpty() && store.removeChat(third));
         CHECK(store.chats().size() == 1 && store.chat(second).value("modelId") == "model-b");
     }
 }
@@ -247,6 +251,12 @@ void session(const QString &binary, const QString &modelPath, bool real)
         CHECK(status == "complete");
     } else CHECK(hub.cancelGeneration(second));
     CHECK(chat(hub, second).value("messages").toList().last().toMap().value("status") == "cancelled");
+    const QString third = hub.createChat(id);
+    CHECK(!third.isEmpty() && hub.sendMessage(third, "remove during generation"));
+    CHECK(hub.generatingChatId() == third);
+    CHECK(hub.removeChat(third));
+    CHECK(hub.generatingChatId().isEmpty() && chat(hub, third).isEmpty());
+    CHECK(!hub.removeChat(third));
     CHECK(hub.stopModel(id));
     wait([&]() { return runtime.state() == "stopped"; });
     CHECK(hub.activeModelId().isEmpty());

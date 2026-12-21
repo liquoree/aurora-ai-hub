@@ -52,6 +52,9 @@ Item {
         return demoMode ? demo.contextMessages(id) : session ? session.contextMessages(id) : [];
     }
     function togglePin(id) { return demoMode ? demo.togglePin(id) : manager.togglePin(id); }
+    function removeChat(id) {
+        return demoMode ? demo.removeChat(id) : session ? session.removeChat(id) : false;
+    }
     function removeModel(id) {
         return demoMode ? demo.removeModel(id) : session ? session.removeModel(id) : manager.removeModel(id);
     }

@@ -270,6 +270,17 @@ bool ChatSession::cancelGeneration(const QString &chatId)
     return true;
 }
 
+bool ChatSession::removeChat(const QString &chatId)
+{
+    if (chatId.isEmpty() || m_store->chat(chatId).isEmpty()) return false;
+    if (m_generating == chatId) cancelGeneration(chatId);
+    m_drafts.remove(chatId);
+    if (!m_store->removeChat(chatId)) return fail(m_store->errorText());
+    m_error.clear();
+    emit changed();
+    return true;
+}
+
 bool ChatSession::removeModel(const QString &id)
 {
     if (id == m_pendingStart || (id == m_runtime->modelId() && m_runtime->state() != QStringLiteral("stopped")

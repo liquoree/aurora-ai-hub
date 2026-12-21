@@ -20,6 +20,9 @@ Shared.AppPage {
             if (hub.removeModel(modelId)) pageStack.pop();
         });
     }
+    function requestRemoveChat(id) {
+        removeChatRemorse.execute(qsTr("Удаление чата"), function() { hub.removeChat(id); });
+    }
     function primaryAction() {
         var model = currentModel;
         if (!model) return;
@@ -31,6 +34,7 @@ Shared.AppPage {
     }
 
     RemorsePopup { id: removeRemorse }
+    RemorsePopup { id: removeChatRemorse }
 
     SilicaFlickable {
         anchors.fill: parent
@@ -278,10 +282,17 @@ Shared.AppPage {
                     model: page.chats
                     delegate: BackgroundItem {
                         id: chatRow
+                        property string chatId: modelData.id
                         x: Style.AppStyle.horizontalPageMargin
                         width: parent.width - 2 * Style.AppStyle.horizontalPageMargin
                         height: chatDetails.height + 2 * Style.AppStyle.paddingMedium
-                        onClicked: page.openChat(modelData.id)
+                        onClicked: page.openChat(chatId)
+                        menu: ContextMenu {
+                            MenuItem {
+                                text: qsTr("Удалить чат")
+                                onClicked: page.requestRemoveChat(chatRow.chatId)
+                            }
+                        }
 
                         Shared.Surface {
                             anchors.fill: parent
