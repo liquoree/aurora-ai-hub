@@ -9,3 +9,4 @@ Name[ru]=Суть
 [X-Application]
 OrganizationName=ru.auroraaihub
 ApplicationName=sut
+Intents=X-AuroraAIHub-SummaryProgress

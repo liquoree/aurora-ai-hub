@@ -5,6 +5,7 @@
 #include "../../runtime/RuntimeManager.h"
 #include <QJsonObject>
 #include <QUuid>
+#include <RuntimeManager/IntentsInvoker>
 
 namespace {
 QString summaryInstructions()
@@ -34,6 +35,7 @@ SummarizeIntentService::SummarizeIntentService(LlamaRuntimeManager *runtime, Cha
             return;
         }
         m_output += fragment;
+        if (!m_progressTimer.isActive()) m_progressTimer.start();
     });
     connect(&m_client, &AiClient::finished, this,
             [this](const QString &status, const QString &error) { finish(status, QString(), error); });
@@ -45,6 +47,9 @@ SummarizeIntentService::SummarizeIntentService(LlamaRuntimeManager *runtime, Cha
         if (m_client.busy() && !m_session->generatingChatId().isEmpty())
             m_client.interrupt(tr("Запрос остановлен: в Aurora AI Hub начат чат."));
     });
+    m_progressTimer.setSingleShot(true);
+    m_progressTimer.setInterval(SummarizeContract::kProgressUpdateIntervalMs);
+    connect(&m_progressTimer, &QTimer::timeout, this, &SummarizeIntentService::notifyClient);
 }
 
 bool SummarizeIntentService::start()
@@ -120,7 +125,9 @@ void SummarizeIntentService::handleSummarize(const QJsonObject &params, const Re
 
     m_requestId = requestId;
     m_output.clear();
-    m_reply = reply;
+    m_status = QStringLiteral("running");
+    m_errorCode.clear();
+    m_errorMessage.clear();
     QVariantList messages;
     const QString instructions = summaryInstructions();
     if (m_runtime->hasChatTemplate()) {
@@ -135,9 +142,17 @@ void SummarizeIntentService::handleSummarize(const QJsonObject &params, const Re
     }
 
     if (!m_client.generate(m_runtime->endpoint(), m_runtime->apiKey(), messages,
-                           m_runtime->hasChatTemplate(), m_runtime->contextSize(), 128, 0.2))
+                           m_runtime->hasChatTemplate(), m_runtime->contextSize(),
+                           SummarizeContract::kMaximumSummaryTokens, 0.2)) {
         finish(QStringLiteral("failed"), QStringLiteral("inference_failed"),
                tr("Не удалось запустить генерацию."));
+        reply(errorReply(requestId, m_errorCode, m_errorMessage));
+        return;
+    }
+
+    QJsonObject response = responseBase(requestId, QStringLiteral("accepted"));
+    reply(response);
+    notifyClient();
 }
 
 void SummarizeIntentService::handleCancel(const QJsonObject &params, const Reply &reply)
@@ -162,31 +177,49 @@ void SummarizeIntentService::handleCancel(const QJsonObject &params, const Reply
 void SummarizeIntentService::finish(const QString &status, const QString &errorCode,
                                     const QString &errorMessage)
 {
-    if (m_requestId.isEmpty() || !m_reply) return;
+    if (m_requestId.isEmpty()) return;
 
-    const QString requestId = m_requestId;
-    Reply reply = m_reply;
-    m_requestId.clear();
-    m_reply = Reply();
-
-    QJsonObject response = responseBase(requestId, status);
+    m_progressTimer.stop();
+    m_status = status;
+    m_errorCode.clear();
+    m_errorMessage.clear();
     if (status == QStringLiteral("complete") && errorMessage.isEmpty()) {
         if (m_output.trimmed().isEmpty()) {
-            response.insert(QStringLiteral("status"), QStringLiteral("failed"));
-            response.insert(QStringLiteral("errorCode"), QStringLiteral("empty_result"));
-            response.insert(QStringLiteral("errorMessage"), tr("Модель вернула пустой результат."));
-        } else {
-            response.insert(QStringLiteral("summary"), m_output.trimmed());
+            m_status = QStringLiteral("failed");
+            m_errorCode = QStringLiteral("empty_result");
+            m_errorMessage = tr("Модель вернула пустой результат.");
         }
     } else if (status == QStringLiteral("cancelled")) {
-        response.insert(QStringLiteral("status"), QStringLiteral("cancelled"));
+        m_status = QStringLiteral("cancelled");
     } else {
-        response.insert(QStringLiteral("status"), QStringLiteral("failed"));
-        response.insert(QStringLiteral("errorCode"), errorCode.isEmpty()
-                        ? QStringLiteral("inference_failed") : errorCode);
-        response.insert(QStringLiteral("errorMessage"), errorMessage.isEmpty()
-                        ? tr("Не удалось сократить текст.") : errorMessage);
+        m_status = QStringLiteral("failed");
+        m_errorCode = errorCode.isEmpty() ? QStringLiteral("inference_failed") : errorCode;
+        m_errorMessage = errorMessage.isEmpty() ? tr("Не удалось сократить текст.") : errorMessage;
     }
-    m_output.clear();
-    reply(response);
+    notifyClient();
+}
+
+void SummarizeIntentService::notifyClient()
+{
+    if (m_requestId.isEmpty()) return;
+
+    QJsonObject hints;
+    hints.insert(QStringLiteral("preferredHandler"),
+                 QString::fromLatin1(SummarizeContract::kClientHandler));
+    hints.insert(QStringLiteral("onlyPreferred"), true);
+    QJsonObject params = responseBase(m_requestId, m_status);
+    if (m_status == QStringLiteral("running"))
+        params.insert(QStringLiteral("partialText"), m_output);
+    else if (m_status == QStringLiteral("complete"))
+        params.insert(QStringLiteral("summary"), m_output.trimmed());
+    else if (m_status == QStringLiteral("failed")) {
+        params.insert(QStringLiteral("errorCode"), m_errorCode);
+        params.insert(QStringLiteral("errorMessage"), m_errorMessage);
+    }
+
+    auto *invoker = new RuntimeManager::IntentsInvoker(this);
+    connect(invoker, &RuntimeManager::IntentsInvoker::replyReceived,
+            invoker, &QObject::deleteLater);
+    invoker->invoke(QString::fromLatin1(SummarizeContract::kProgressIntent), hints, params);
+    QTimer::singleShot(5000, invoker, &QObject::deleteLater);
 }

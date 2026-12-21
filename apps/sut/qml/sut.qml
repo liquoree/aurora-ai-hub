@@ -117,6 +117,7 @@ ApplicationWindow {
                 x: Style.AppStyle.horizontalPageMargin
                 width: parent.width - 2 * x
                 visible: summarizer.state === "success"
+                         || (summarizer.state === "generating" && summarizer.result.length > 0)
                 height: resultColumn.height + 2 * Style.AppStyle.paddingSmall
                 Column {
                     id: resultColumn
@@ -125,7 +126,8 @@ ApplicationWindow {
                     width: parent.width - 2 * x
                     spacing: Style.AppStyle.paddingSmall
                     Label {
-                        text: qsTr("Результат")
+                        text: summarizer.state === "generating"
+                              ? qsTr("Результат · генерируется") : qsTr("Результат")
                         font.pixelSize: Style.AppStyle.fontSizeSmall
                         font.bold: true
                         color: Style.AppStyle.text
@@ -141,8 +143,10 @@ ApplicationWindow {
                     }
                     Shared.ActionButton {
                         width: parent.width
-                        text: qsTr("Копировать")
-                        secondary: true
+                        text: summarizer.state === "generating"
+                              ? qsTr("Копировать текущий текст") : qsTr("Копировать")
+                        secondary: summarizer.state === "generating"
+                        enabled: summarizer.result.length > 0
                         onClicked: summarizer.copyText(summarizer.result)
                     }
                 }

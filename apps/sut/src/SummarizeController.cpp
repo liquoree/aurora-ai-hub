@@ -11,6 +11,25 @@
 SummarizeController::SummarizeController(bool mockMode, QObject *parent)
     : QObject(parent), m_mockMode(mockMode)
 {
+    if (!m_mockMode) {
+        m_dispatcher = RuntimeManager::RuntimeDispatcher::instance();
+        if (m_dispatcher) {
+            m_dispatcher->registerIntent(QString::fromLatin1(SummarizeContract::kProgressIntent),
+                [this](const QJsonObject &params,
+                       const RuntimeManager::RuntimeDispatcher::HandlerCb &reply) {
+                handleProgress(params, reply);
+            });
+            const RuntimeManager::Error error = m_dispatcher->startService();
+            if (error) {
+                m_dispatcher->unregisterIntent(
+                            QString::fromLatin1(SummarizeContract::kProgressIntent));
+                m_dispatcher = nullptr;
+            } else {
+                m_progressServiceStarted = true;
+            }
+        }
+    }
+
     m_timeout.setSingleShot(true);
     connect(&m_timeout, &QTimer::timeout, this, [this]() {
         const QString requestId = m_requestId;
@@ -29,6 +48,10 @@ SummarizeController::SummarizeController(bool mockMode, QObject *parent)
 bool SummarizeController::summarize(const QString &text)
 {
     if (m_state == QStringLiteral("generating")) return false;
+    if (!m_mockMode && !m_progressServiceStarted) {
+        setFailure(tr("Не удалось запустить канал ответа от Aurora AI Hub."));
+        return false;
+    }
     if (text.trimmed().isEmpty()) {
         setFailure(tr("Введите текст, который нужно сократить."));
         return false;
@@ -63,7 +86,7 @@ bool SummarizeController::summarize(const QString &text)
     const QString requestId = m_requestId;
     connect(m_invoker, &RuntimeManager::IntentsInvoker::replyReceived, this,
             [this, requestId](const QJsonObject &reply, const RuntimeManager::Error &error) {
-        handleReply(reply, error, requestId);
+        handleStartReply(reply, error, requestId);
     });
 
     QJsonObject hints;
@@ -79,17 +102,18 @@ bool SummarizeController::summarize(const QString &text)
     return true;
 }
 
-void SummarizeController::handleReply(const QJsonObject &reply, const RuntimeManager::Error &error,
-                                      const QString &requestId)
+void SummarizeController::handleStartReply(const QJsonObject &reply,
+                                           const RuntimeManager::Error &error,
+                                           const QString &requestId)
 {
     if (requestId.isEmpty() || requestId != m_requestId
             || m_state != QStringLiteral("generating")) return;
-    m_timeout.stop();
     if (m_invoker) {
         m_invoker->deleteLater();
         m_invoker.clear();
     }
     if (error) {
+        m_timeout.stop();
         m_requestId.clear();
         setFailure(tr("Не удалось связаться с Aurora AI Hub: %1").arg(error.message()));
         return;
@@ -97,14 +121,44 @@ void SummarizeController::handleReply(const QJsonObject &reply, const RuntimeMan
     if (reply.value(QStringLiteral("requestId")).toString() != requestId
             || reply.value(QStringLiteral("protocolVersion")).toInt(-1)
                     != SummarizeContract::kProtocolVersion) {
+        m_timeout.stop();
         m_requestId.clear();
         setFailure(tr("Aurora AI Hub вернул ответ в неизвестном формате."));
         return;
     }
 
-    const QString status = reply.value(QStringLiteral("status")).toString();
+    if (reply.value(QStringLiteral("status")).toString() != QStringLiteral("accepted")) {
+        m_timeout.stop();
+        const QString detail = reply.value(QStringLiteral("errorMessage")).toString();
+        m_requestId.clear();
+        setFailure(detail.isEmpty() ? tr("Не удалось сократить текст.") : detail);
+    }
+}
+
+void SummarizeController::handleProgress(
+        const QJsonObject &params,
+        const RuntimeManager::RuntimeDispatcher::HandlerCb &reply)
+{
+    reply(QJsonObject());
+    const QString requestId = params.value(QStringLiteral("requestId")).toString();
+    if (requestId.isEmpty() || requestId != m_requestId
+            || m_state != QStringLiteral("generating")
+            || params.value(QStringLiteral("protocolVersion")).toInt(-1)
+                    != SummarizeContract::kProtocolVersion) return;
+
+    const QString status = params.value(QStringLiteral("status")).toString();
+    if (status == QStringLiteral("running")) {
+        const QString partialText = params.value(QStringLiteral("partialText")).toString();
+        if (partialText != m_result) {
+            m_result = partialText;
+            emit changed();
+        }
+        return;
+    }
+
+    m_timeout.stop();
     if (status == QStringLiteral("complete")) {
-        const QString result = reply.value(QStringLiteral("summary")).toString().trimmed();
+        const QString result = params.value(QStringLiteral("summary")).toString().trimmed();
         if (result.isEmpty()) {
             m_requestId.clear();
             setFailure(tr("Модель вернула пустой результат."));
@@ -118,7 +172,7 @@ void SummarizeController::handleReply(const QJsonObject &reply, const RuntimeMan
         m_error.clear();
         m_state = QStringLiteral("cancelled");
     } else {
-        const QString detail = reply.value(QStringLiteral("errorMessage")).toString();
+        const QString detail = params.value(QStringLiteral("errorMessage")).toString();
         m_requestId.clear();
         setFailure(detail.isEmpty() ? tr("Не удалось сократить текст.") : detail);
         return;
