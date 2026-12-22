@@ -4,6 +4,7 @@
 #include <QPointer>
 #include <QTimer>
 #include <RuntimeManager/IntentsInvoker>
+#include <RuntimeManager/RuntimeDispatcher>
 
 class SummarizeController : public QObject
 {
@@ -29,8 +30,10 @@ signals:
 
 private:
     void setFailure(const QString &message);
-    void handleReply(const QJsonObject &reply, const RuntimeManager::Error &error,
-                     const QString &requestId);
+    void handleStartReply(const QJsonObject &reply, const RuntimeManager::Error &error,
+                          const QString &requestId);
+    void handleProgress(const QJsonObject &params,
+                        const RuntimeManager::RuntimeDispatcher::HandlerCb &reply);
     void invokeCancel(const QString &requestId);
 
     QString m_state = QStringLiteral("idle");
@@ -38,6 +41,8 @@ private:
     QString m_error;
     QString m_requestId;
     QPointer<RuntimeManager::IntentsInvoker> m_invoker;
+    RuntimeManager::RuntimeDispatcher *m_dispatcher = nullptr;
     QTimer m_timeout;
+    bool m_progressServiceStarted = false;
     bool m_mockMode = false;
 };

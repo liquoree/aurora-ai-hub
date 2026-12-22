@@ -180,7 +180,12 @@ test('«Суть» and Aurora AI Hub agree on the cancellable intent contract', 
     assert.ok(client.includes('onlyPreferred'));
     assert.ok(ui.includes('summarizer.cancel()'));
     assert.ok(ui.includes('summarizer.copyText'));
-    assert.ok(hostDesktop.includes('Intents=X-AuroraAIHub-Summarize;X-AuroraAIHub-CancelSummarize'));
+    assert.ok(hostDesktop.includes(
+        'Intents=X-AuroraAIHub-Summarize;X-AuroraAIHub-CancelSummarize'));
+    assert.ok(service.includes('SummarizeContract::kProgressIntent'));
+    assert.ok(client.includes('SummarizeContract::kProgressIntent'));
+    assert.ok(fs.readFileSync(path.join(root, 'apps/sut/ru.auroraaihub.sut.desktop'), 'utf8')
+        .includes('Intents=X-AuroraAIHub-SummaryProgress'));
     assert.ok(clientDesktop.includes('OrganizationName=ru.auroraaihub'));
     assert.ok(rpm.includes('%package -n ru.auroraaihub.sut'));
     assert.ok(!rpm.includes('Requires:   %{name} = %{version}-%{release}'));
