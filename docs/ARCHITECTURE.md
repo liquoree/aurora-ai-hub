@@ -126,6 +126,8 @@ ModelMemory читает RAM в C++; каталог использует его 
 
 - В CMake перечислены реальные QML/C++-файлы. Все пути чувствительны к регистру на целевой системе.
 - При переносе обновить импорты, URL переходов, CMake, тесты, ссылки переводов и документацию.
+- Независимый `tests/CMakeLists.txt` собирает проверки ModelManager, каталога, памяти, локального чата и AiClient. Опция `QA_ENABLE_SANITIZERS` включает AddressSanitizer/UBSan для этих раннеров.
+- `aurora-ci.yml` вызывает `local-checks.yml`, затем собирает RPM. Границы и артефакты описаны в [CI_HOSTED_SETUP](CI_HOSTED_SETUP.md).
 - `tests/unit/project-structure.test.cjs` проверяет локальные импорты, URL, исходники и ресурсы CMake,
   а также ссылки в каталогах переводов; она не заменяет сборку в SDK.
 - Настройки IDE `*.user`, `build/`, модели GGUF и локальные секреты остаются вне Git.
