@@ -14,6 +14,7 @@
 #include <QSqlQuery>
 #include <QDebug>
 #include <QSettings>
+#include <QThread>
 #include <functional>
 #include <stdexcept>
 #include <cstdlib>
@@ -48,6 +49,24 @@ void wait(const std::function<bool()> &condition, int timeout = 15000)
     while (!condition() && timer.elapsed() < timeout) QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
     CHECK(condition());
 }
+#ifdef Q_OS_LINUX
+bool processExited(qint64 pid)
+{
+    if (::kill(pid, 0) < 0) return errno == ESRCH;
+
+    QFile stat(QStringLiteral("/proc/%1/stat").arg(pid));
+    if (!stat.open(QIODevice::ReadOnly)) return false;
+
+    const QByteArray contents = stat.readAll();
+    const int commandEnd = contents.lastIndexOf(')');
+    if (commandEnd < 0) return false;
+
+    // comm is parenthesized and may contain spaces or ')' characters. Fields
+    // after its final ')' begin with the process state (field 3).
+    const QList<QByteArray> fields = contents.mid(commandEnd + 1).simplified().split(' ');
+    return !fields.isEmpty() && (fields.first() == "Z" || fields.first() == "X");
+}
+#endif
 QByteArray fixture()
 {
     QByteArray bytes;
@@ -599,11 +618,10 @@ int main(int argc, char **argv)
         CHECK(parent.waitForFinished(15000) && parent.exitCode() == 0);
         QFile file(pidFile); CHECK(file.open(QIODevice::ReadOnly));
         const qint64 pid = file.readAll().trimmed().toLongLong(); CHECK(pid > 1);
-        wait([&]() {
-            if (::kill(pid, 0) < 0 && errno == ESRCH) return true;
-            QFile stat(QString("/proc/%1/stat").arg(pid));
-            return stat.open(QIODevice::ReadOnly) && stat.readAll().contains(") Z ");
-        });
+        // Use a bounded poll count here: wall-clock jumps on hosted runners
+        // can make QElapsedTimer-based waits expire before the child is reaped.
+        for (int attempt = 0; attempt < 750 && !processExited(pid); ++attempt) QThread::msleep(20);
+        CHECK(processExited(pid));
     });
 #endif
     const QString binary = QString::fromLocal8Bit(qgetenv("GGUF_TEST_SERVER"));
